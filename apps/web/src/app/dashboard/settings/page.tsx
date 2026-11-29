@@ -21,7 +21,14 @@ export default function SettingsPage() {
     setBusy(true);
     setMsg(null);
     try {
-      await patch("/tenants/current", { name: val("name"), ntn: val("ntn"), strn: val("strn"), province: val("province") });
+      await patch("/tenants/current", {
+        name: val("name"),
+        ntn: val("ntn"),
+        strn: val("strn"),
+        province: val("province"),
+        address: val("address"),
+        further_tax_rate: val("further_tax_rate") ?? undefined,
+      });
       await reload();
       setMsg({ tone: "ok", text: "Saved" });
     } catch (err) {
@@ -42,6 +49,17 @@ export default function SettingsPage() {
             <Field label="Business name" name="name" defaultValue={me.tenant.name} required minLength={2} />
             <Field label="NTN" name="ntn" defaultValue={me.tenant.ntn ?? ""} hint="National Tax Number, used on FBR invoices" />
             <Field label="STRN" name="strn" defaultValue={me.tenant.strn ?? ""} hint="Sales Tax Registration Number" />
+            <Field label="Address" name="address" defaultValue={me.tenant.address ?? ""} hint="Printed on invoices" />
+            <Field
+              label="Further tax on unregistered buyers (%)"
+              name="further_tax_rate"
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              defaultValue={me.tenant.further_tax_rate}
+              hint="Sales Tax Act s.3(1A). Update if the Finance Act changes it."
+            />
             <Select label="Province" name="province" defaultValue={me.tenant.province ?? ""}>
               <option value="">Select…</option>
               {PROVINCES.map((p) => (

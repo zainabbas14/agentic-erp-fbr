@@ -178,3 +178,57 @@ def test_negative_stock_blocked_by_database(
     with pytest.raises(DBAPIError, match="non_negative"), app_engine.begin() as c:
         _as(c, a["tenant_id"])
         c.execute(text("UPDATE stock_levels SET qty = -1"))
+
+
+# ---------- M2 tables ----------
+
+M2_TABLES = (
+    "documents",
+    "document_lines",
+    "document_sequences",
+    "payments",
+    "payment_allocations",
+    "ledger_entries",
+)
+
+
+def test_m2_tables_isolated(client: TestClient, app_engine: Any, two_tenants: Any) -> None:
+    from tests.test_documents import Shop
+
+    a, b = two_tenants
+    client.post("/auth/logout")
+    shop = Shop.__new__(Shop)  # reuse helpers against tenant A
+    shop.c, shop.o = client, a
+    pid = _seed_stock(client, a)
+    cust = client.get("/parties", headers=auth(a)).json()["items"][0]["id"]
+    inv = shop.create("sales_invoice", cust, [{"product_id": pid, "qty": "1"}]).json()
+    shop.act(inv["id"], "post")
+    client.post(
+        "/payments",
+        json={
+            "direction": "in",
+            "party_id": cust,
+            "amount": "1",
+            "allocations": [{"document_id": inv["id"], "amount": "1"}],
+        },
+        headers=auth(a),
+    )
+    with app_engine.begin() as c:
+        _as(c, b["tenant_id"])
+        for table in M2_TABLES:
+            n = c.scalar(
+                text(f"SELECT count(*) FROM {table} WHERE tenant_id = :a"), {"a": a["tenant_id"]}
+            )
+            assert n == 0, f"{table} leaks across tenants"
+    assert client.get(f"/documents/{inv['id']}", headers=auth(b)).status_code == 404
+    assert client.get("/documents", headers=auth(b)).json()["total"] == 0
+
+
+def test_ledger_and_allocations_are_append_only(
+    client: TestClient, app_engine: Any, two_tenants: Any
+) -> None:
+    a, _ = two_tenants
+    for table in ("ledger_entries", "payment_allocations"):
+        with pytest.raises(DBAPIError, match="permission denied"), app_engine.begin() as c:
+            _as(c, a["tenant_id"])
+            c.execute(text(f"DELETE FROM {table}"))

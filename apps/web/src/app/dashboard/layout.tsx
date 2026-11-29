@@ -13,7 +13,11 @@ const NAV = [
   { href: "/dashboard/stock", label: "Stock", show: () => true },
   { href: "/dashboard/warehouses", label: "Warehouses", show: () => true },
   { section: "Sales & purchasing" },
+  { href: "/dashboard/sales", label: "Sales", show: () => true },
+  { href: "/dashboard/purchases", label: "Purchases", show: () => true },
+  { href: "/dashboard/payments", label: "Payments", show: () => true },
   { href: "/dashboard/parties", label: "Customers & suppliers", show: () => true },
+  { href: "/dashboard/reports", label: "Reports", show: () => true },
   { section: "Admin" },
   { href: "/dashboard/team", label: "Team", show: () => true },
   { href: "/dashboard/audit", label: "Audit log", show: can.viewAudit },
@@ -90,7 +94,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               href={n.href}
               className={cx(
                 "block rounded-md px-3 py-2 text-sm",
-                path === n.href ? "bg-emerald-50 font-medium text-emerald-900" : "text-slate-700 hover:bg-slate-50",
+                (n.href === "/dashboard" ? path === n.href : path.startsWith(n.href)) ? "bg-emerald-50 font-medium text-emerald-900" : "text-slate-700 hover:bg-slate-50",
               )}
             >
               {n.label}

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -63,6 +64,8 @@ class TenantUpdateIn(BaseModel):
     ntn: str | None = Field(default=None, max_length=20)
     strn: str | None = Field(default=None, max_length=20)
     province: str | None = Field(default=None, max_length=50)
+    address: str | None = Field(default=None, max_length=300)
+    further_tax_rate: Decimal | None = Field(default=None, ge=0, le=100, decimal_places=2)
 
 
 class TenantOut(_Out):
@@ -71,6 +74,8 @@ class TenantOut(_Out):
     ntn: str | None
     strn: str | None
     province: str | None
+    address: str | None = None
+    further_tax_rate: Decimal = Decimal("4.00")
 
 
 class UserOut(_Out):

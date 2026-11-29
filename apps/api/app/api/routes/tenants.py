@@ -60,6 +60,8 @@ def update_current_tenant(
     body: TenantUpdateIn, ctx: Context = Depends(require_role(Role.owner))
 ) -> TenantOut:
     for k, v in body.model_dump(exclude_unset=True).items():
+        if v is None and k in ("name", "further_tax_rate"):
+            continue  # required settings can't be blanked
         setattr(ctx.tenant, k, v)
     ctx.db.commit()
     return TenantOut.model_validate(ctx.tenant)

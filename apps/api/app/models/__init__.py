@@ -1,5 +1,19 @@
 from app.models.base import Base
 from app.models.core import AuditLog, Invitation, Membership, Role, Tenant, User
+from app.models.documents import (
+    PURCHASE_TYPES,
+    SALES_TYPES,
+    DocStatus,
+    DocType,
+    Document,
+    DocumentLine,
+    DocumentSequence,
+    LedgerEntry,
+    Payment,
+    PaymentAllocation,
+    PaymentDirection,
+    PaymentMethod,
+)
 from app.models.inventory import (
     MovementKind,
     Party,
@@ -12,12 +26,24 @@ from app.models.inventory import (
 )
 
 __all__ = [
+    "PURCHASE_TYPES",
+    "SALES_TYPES",
     "AuditLog",
     "Base",
+    "DocStatus",
+    "DocType",
+    "Document",
+    "DocumentLine",
+    "DocumentSequence",
     "Invitation",
+    "LedgerEntry",
     "Membership",
     "MovementKind",
     "Party",
+    "Payment",
+    "PaymentAllocation",
+    "PaymentDirection",
+    "PaymentMethod",
     "Product",
     "RegistrationType",
     "Role",

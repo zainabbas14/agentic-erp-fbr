@@ -9,6 +9,8 @@ export interface Tenant {
   ntn: string | null;
   strn: string | null;
   province: string | null;
+  address: string | null;
+  further_tax_rate: string;
 }
 export interface User {
   id: string;
@@ -157,6 +159,10 @@ let refreshing: Promise<boolean> | null = null;
 
 export function setAccessToken(t: string | null) {
   accessToken = t;
+}
+
+export function currentToken(): string | null {
+  return accessToken;
 }
 
 async function parseError(res: Response): Promise<ApiError> {

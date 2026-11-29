@@ -86,7 +86,10 @@ class Party(UUIDPk, TenantScoped, Timestamps, SoftDelete, Base):
     """Customers and suppliers share one table: plenty of businesses are both."""
 
     __tablename__ = "parties"
-    __table_args__ = (UniqueConstraint("tenant_id", "code", name="uq_parties_tenant_code"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code", name="uq_parties_tenant_code"),
+        UniqueConstraint("tenant_id", "id", name="uq_parties_tenant_id"),
+    )
     __audited__ = True
 
     code: Mapped[str] = mapped_column(String(32), nullable=False)

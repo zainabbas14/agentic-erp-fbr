@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 const MILESTONES = [
   { id: "M0", name: "Foundations: auth, roles, multi-tenancy, audit log", done: true },
   { id: "M1", name: "Masters & inventory: products, customers/suppliers, warehouses, stock", done: true },
-  { id: "M2", name: "Sales, purchases & ledgers", done: false },
+  { id: "M2", name: "Sales & purchase chains, payments, ledgers, tax registers", done: true },
   { id: "M3", name: "FBR digital invoicing (PRAL sandbox)", done: false },
   { id: "M4", name: "WhatsApp CRM + agents", done: false },
   { id: "M5", name: "Production polish & live demo", done: false },

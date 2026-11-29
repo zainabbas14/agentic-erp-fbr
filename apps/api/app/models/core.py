@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -40,6 +42,12 @@ class Tenant(UUIDPk, Timestamps, SoftDelete, Base):
     ntn: Mapped[str | None] = mapped_column(String(20))
     strn: Mapped[str | None] = mapped_column(String(20))
     province: Mapped[str | None] = mapped_column(String(50))
+    address: Mapped[str | None] = mapped_column(String(300))
+    # Further tax on supplies to unregistered buyers (Sales Tax Act s.3(1A)); a setting so a
+    # Finance Act change is a settings edit, not a deploy.
+    further_tax_rate: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("4.00")
+    )
 
 
 class User(UUIDPk, Timestamps, SoftDelete, Base):

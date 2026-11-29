@@ -6,7 +6,7 @@ A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
 a human approves it, and it is submitted to FBR.
 
-> Status: **M1 (masters & inventory) complete.** See the [roadmap](#roadmap).
+> Status: **M2 (sales & purchase chains, payments, ledgers) complete.** See the [roadmap](#roadmap).
 
 ## Stack
 
@@ -75,6 +75,54 @@ Browser ──► Next.js (:3000) ──/api/* rewrite──► FastAPI (:8000) 
 - **Valuation.** Weighted average cost per product per warehouse. Outflows are recorded at
   the current average, which becomes cost of goods sold in M2. Transfers carry cost across.
 
+### One document engine for the whole trading cycle
+
+```
+quotation ─► sales order ─► sales invoice ─► credit note
+purchase order ─► goods receipt ─► purchase bill
+```
+
+- Seven document types share one header/line model and one state machine
+  (`draft → open/partial/closed` for quotations and orders, `draft → posted` for invoices,
+  credit notes, goods receipts and bills). Posted documents are immutable; mistakes are
+  corrected with a credit note, as an auditor would expect.
+- **Partial fulfilment, enforced by Postgres.** Each source line tracks how much has been
+  invoiced, received, billed or credited, with `CHECK (fulfilled_qty <= qty)`. An order can't
+  be invoiced twice and an invoice can't be credited for more than it charged, even with two
+  people clicking at once.
+- **Gap-free numbering per fiscal year** (`INV-2627-000001`, July–June). The counter row is
+  locked and rolls back with a failed posting, so numbers are never skipped or duplicated
+  (`test_concurrent_posting_numbers_are_unique_and_gap_free`).
+- **Posting does everything in one transaction:** number, stock movement, party ledger entry,
+  source fulfilment, credit-limit check. If any step fails (say, not enough stock) nothing
+  is written.
+- Documents **snapshot** the buyer's NTN/STRN and each product's HS code and price at posting,
+  so editing master data never rewrites an issued invoice.
+- Credit notes put goods back **at the cost they left at**, and settle the invoice first.
+
+### Sales tax
+
+| Treatment | Sales tax | Further tax (unregistered buyer) |
+|---|---|---|
+| Standard / reduced | value × rate | value × further-tax rate |
+| Third Schedule | printed retail price × qty × rate / (100 + rate) | none |
+| Exempt / zero-rated | 0 | none |
+
+Amounts are rounded half-up to the paisa per line. The further-tax rate (default 4%) is a
+per-business setting, so a Finance Act change is a settings edit. Lines also carry FBR's
+extra tax, FED, withholding and SRO fields, ready for M3. *These rules are implemented in
+`app/services/tax.py` and tested in `tests/test_tax.py`; confirm the treatment of your own
+items with a tax adviser.*
+
+### Money in and out
+
+- Customer **receipts** and supplier **payments**, allocated to open invoices/bills (oldest
+  first in the UI) or kept on account and allocated later.
+- An append-only **party ledger** drives statements with running balances, receivable and
+  payable **aging** (not due, 1–30, 31–60, 61–90, 90+), and **credit limits** on invoicing
+  (overridable by an owner or accountant).
+- **Output and input sales tax registers** for any period, with CSV export.
+
 ### Master data built for FBR
 
 - Products carry an **HS/PCT code**, unit of measure and **sales tax treatment** (standard,
@@ -92,8 +140,8 @@ Browser ──► Next.js (:3000) ──/api/* rewrite──► FastAPI (:8000) 
 | Role | Can |
 |---|---|
 | owner | everything: invite/remove members, change roles, edit business (NTN/STRN) |
-| accountant | products, warehouses, stock postings, customers/suppliers, audit log |
-| sales | customers/suppliers; read products and stock (sales documents from M2) |
+| accountant | everything except team management: purchases, payments, credit notes, reports |
+| sales | quotations, sales orders and invoices; customers; party statements |
 | viewer | read only |
 
 Roles are read from the database on every request, not trusted from the token, so a
@@ -121,14 +169,19 @@ apps/
       core/        config, db + RLS context, security, auth dependencies, RLS migration helper
       models/      SQLAlchemy models
       services/    audit hooks, auth helpers
-      api/routes/  auth, tenants, members, audit-logs, products, parties, warehouses, stock
-      services/    audit hooks, auth helpers, stock posting, CSV import
+      api/routes/  auth, tenants, members, audit-logs, products, parties, warehouses, stock,
+                   documents, payments, reports
+      services/    audit hooks, auth, stock posting, CSV import, tax maths, numbering,
+                   document engine, payments, reports
       schemas/     request/response models
-    alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory)
-    tests/         auth, roles, invites, audit, isolation, masters, stock (incl. concurrency)
+    alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory,
+                   0003 documents & payments)
+    tests/         auth, roles, invites, audit, isolation, masters, stock, tax, documents
+                   (incl. concurrency tests for stock and numbering)
   web/
-    src/app/       login, signup, accept-invite, dashboard (products, stock, warehouses,
-                   customers & suppliers, team, audit, settings)
+    src/app/       login, signup, accept-invite, dashboard (sales, purchases, document
+                   editor, payments, reports, products, stock, warehouses, customers &
+                   suppliers, team, audit, settings), printable invoice
     src/lib/       API client with silent refresh, auth context
 infra/postgres/    init.sql (roles + database)
 .github/workflows/ CI: lint, type-check, migrations + tests on real Postgres, web build
@@ -153,7 +206,7 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 |---|---|---|
 | M0 | Foundations: auth, roles, multi-tenancy (RLS), audit log, CI | ✅ |
 | M1 | Masters & inventory: products (HS codes, tax rates), customers/suppliers (NTN/STRN), warehouses, stock movements | ✅ |
-| M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | |
+| M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | ✅ |
 | M3 | FBR digital invoicing: PRAL sandbox, pre-submission validation, retry queue, FBR invoice number + QR | |
 | M4 | WhatsApp CRM + agents: order extraction (English/Urdu/Roman Urdu), human approval, follow-ups, mismatch-risk agent | |
 | M5 | Production polish: dashboards, sales tax return prep, agent eval suite, observability, live demo | |
@@ -163,6 +216,7 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 - Invite emails: M0 returns a shareable link; email delivery comes in M5.
 - Login rate limiting and lockout: M5.
 - Password reset: M5.
+- Payments can't be voided yet; record a reversing entry by hand until then.
 
 ## License
 

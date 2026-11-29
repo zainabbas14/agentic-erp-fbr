@@ -29,7 +29,8 @@ os.environ["JWT_SECRET"] = "test-secret-test-secret-test-secret-0000"
 from fastapi.testclient import TestClient  # noqa: E402
 
 TABLES = (
-    "stock_movements, stock_levels, products, parties, warehouses, "
+    "ledger_entries, payment_allocations, payments, document_sequences, document_lines, "
+    "documents, stock_movements, stock_levels, products, parties, warehouses, "
     "audit_logs, invitations, memberships, users, tenants"
 )
 
