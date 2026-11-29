@@ -1,5 +1,7 @@
 # agentic-erp-fbr
 
+[![CI](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml)
+
 A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in and an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
 a human approves it, and it is submitted to FBR.
