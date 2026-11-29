@@ -98,3 +98,83 @@ def test_api_lists_only_own_members_and_logs(client: TestClient, two_tenants: An
     assert [m["user"]["email"] for m in members_b] == ["b@example.com"]
     logs_b = client.get("/audit-logs", headers=auth(b)).json()["items"]
     assert logs_b and all(r["changes"].get("ntn") is None for r in logs_b)
+
+
+# ---------- M1 tables ----------
+
+M1_TABLES = ("products", "parties", "warehouses", "stock_levels", "stock_movements")
+
+
+def _seed_stock(client: TestClient, owner: dict[str, Any]) -> str:
+    pid: str = client.post(
+        "/products", json={"sku": "P1", "name": "P", "sale_price": "1"}, headers=auth(owner)
+    ).json()["id"]
+    client.post("/parties", json={"code": "C1", "name": "C"}, headers=auth(owner))
+    client.post(
+        "/stock/movements",
+        json={"kind": "opening", "lines": [{"product_id": pid, "qty": "3", "unit_cost": "1"}]},
+        headers=auth(owner),
+    )
+    return pid
+
+
+def test_m1_tables_isolated(client: TestClient, app_engine: Any, two_tenants: Any) -> None:
+    a, b = two_tenants
+    _seed_stock(client, a)
+    with app_engine.begin() as c:
+        for table in M1_TABLES:
+            assert c.scalar(text(f"SELECT count(*) FROM {table}")) == 0, (
+                f"{table} leaks w/o context"
+            )
+        _as(c, b["tenant_id"])
+        for table in M1_TABLES:
+            n = c.scalar(
+                text(f"SELECT count(*) FROM {table} WHERE tenant_id = :a"), {"a": a["tenant_id"]}
+            )
+            assert n == 0, f"{table} leaks across tenants"
+    # And through the API.
+    assert client.get("/products", headers=auth(b)).json()["total"] == 0
+    assert client.get("/stock/levels", headers=auth(b)).json() == []
+
+
+def test_cannot_post_stock_against_another_tenants_product(
+    client: TestClient, app_engine: Any, two_tenants: Any
+) -> None:
+    a, b = two_tenants
+    pid_a = _seed_stock(client, a)
+    # API: B can't even see A's product.
+    r = client.post(
+        "/stock/movements",
+        json={"kind": "opening", "lines": [{"product_id": pid_a, "qty": "1", "unit_cost": "1"}]},
+        headers=auth(b),
+    )
+    assert r.status_code == 404
+    # DB: even with a guessed UUID, the composite FK (tenant_id, product_id) refuses it.
+    wh_b = client.get("/warehouses", headers=auth(b)).json()[0]["id"]
+    with pytest.raises(DBAPIError, match="fk_stock_levels_product"), app_engine.begin() as c:
+        _as(c, b["tenant_id"])
+        c.execute(
+            text(
+                "INSERT INTO stock_levels (tenant_id, product_id, warehouse_id, qty) "
+                "VALUES (:b, :p, :w, 1)"
+            ),
+            {"b": b["tenant_id"], "p": pid_a, "w": wh_b},
+        )
+
+
+def test_stock_ledger_is_append_only(client: TestClient, app_engine: Any, two_tenants: Any) -> None:
+    a, _ = two_tenants
+    _seed_stock(client, a)
+    with pytest.raises(DBAPIError, match="permission denied"), app_engine.begin() as c:
+        _as(c, a["tenant_id"])
+        c.execute(text("UPDATE stock_movements SET qty = 1000"))
+
+
+def test_negative_stock_blocked_by_database(
+    client: TestClient, app_engine: Any, two_tenants: Any
+) -> None:
+    a, _ = two_tenants
+    _seed_stock(client, a)
+    with pytest.raises(DBAPIError, match="non_negative"), app_engine.begin() as c:
+        _as(c, a["tenant_id"])
+        c.execute(text("UPDATE stock_levels SET qty = -1"))

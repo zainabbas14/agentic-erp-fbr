@@ -67,7 +67,12 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
+const isRole = (me: Me | null, ...roles: string[]) => !!me && roles.includes(me.role);
+
 export const can = {
+  writeMasters: (me: Me | null) => isRole(me, "owner", "accountant"),
+  writeParties: (me: Me | null) => isRole(me, "owner", "accountant", "sales"),
+  writeStock: (me: Me | null) => isRole(me, "owner", "accountant"),
   manageTeam: (me: Me | null) => me?.role === "owner",
   viewAudit: (me: Me | null) => me?.role === "owner" || me?.role === "accountant",
   editBusiness: (me: Me | null) => me?.role === "owner",

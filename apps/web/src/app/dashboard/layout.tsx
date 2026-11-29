@@ -8,10 +8,17 @@ import { can, useAuth } from "@/lib/auth";
 
 const NAV = [
   { href: "/dashboard", label: "Overview", show: () => true },
+  { section: "Inventory" },
+  { href: "/dashboard/products", label: "Products", show: () => true },
+  { href: "/dashboard/stock", label: "Stock", show: () => true },
+  { href: "/dashboard/warehouses", label: "Warehouses", show: () => true },
+  { section: "Sales & purchasing" },
+  { href: "/dashboard/parties", label: "Customers & suppliers", show: () => true },
+  { section: "Admin" },
   { href: "/dashboard/team", label: "Team", show: () => true },
   { href: "/dashboard/audit", label: "Audit log", show: can.viewAudit },
   { href: "/dashboard/settings", label: "Business settings", show: () => true },
-];
+] as const;
 
 function TenantSwitcher() {
   const { me, switchTenant, createTenant } = useAuth();
@@ -72,7 +79,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <TenantSwitcher />
         </div>
         <nav className="flex-1 space-y-0.5 p-2">
-          {NAV.filter((n) => n.show(me)).map((n) => (
+          {NAV.map((n) =>
+            "section" in n ? (
+              <p key={n.section} className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                {n.section}
+              </p>
+            ) : !n.show(me) ? null : (
             <Link
               key={n.href}
               href={n.href}
@@ -83,7 +95,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               {n.label}
             </Link>
-          ))}
+            ),
+          )}
         </nav>
         <div className="space-y-2 border-t border-slate-200 p-4 text-sm">
           <div className="flex items-center justify-between">

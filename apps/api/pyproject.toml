@@ -15,6 +15,7 @@ dependencies = [
     "pyjwt>=2.10",
     "argon2-cffi>=23.1",
     "redis>=5.2",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]
@@ -40,7 +41,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S608"]
+"tests/**" = ["S101", "S608", "E501"]
 "alembic/**" = ["E501", "S608"]  # role name comes from settings, not user input
 
 [tool.mypy]

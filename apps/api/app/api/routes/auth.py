@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.db import set_context
 from app.core.deps import Context, get_context, get_public_db, load_membership
 from app.core.security import decode_token, hash_password, hash_secret, verify_password
-from app.models import Invitation, Membership, Role, Tenant, User
+from app.models import Invitation, Membership, Role, Tenant, User, Warehouse
 from app.schemas import AcceptInviteIn, LoginIn, RefreshIn, SignupIn, SwitchTenantIn, TokenOut
 from app.services.audit import record_event
 from app.services.auth import (
@@ -46,6 +46,7 @@ def signup(body: SignupIn, response: Response, db: Session = Depends(get_public_
     db.add_all([tenant, user])
     db.flush()
     db.add(Membership(tenant_id=tenant_id, user_id=user_id, role=Role.owner))
+    db.add(Warehouse(tenant_id=tenant_id, code="MAIN", name="Main warehouse", is_default=True))
     db.commit()
     return issue_tokens(response, user, tenant_id, Role.owner)
 

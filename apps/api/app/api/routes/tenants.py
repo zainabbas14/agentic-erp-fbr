@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.core.db import set_context
 from app.core.deps import Context, get_context, require_role
-from app.models import Membership, Role, Tenant
+from app.models import Membership, Role, Tenant, Warehouse
 from app.schemas import (
     MeOut,
     MyTenantOut,
@@ -50,6 +50,7 @@ def create_tenant(
     ctx.db.add(Tenant(id=tenant_id, **body.model_dump()))
     ctx.db.flush()
     ctx.db.add(Membership(tenant_id=tenant_id, user_id=ctx.user.id, role=Role.owner))
+    ctx.db.add(Warehouse(tenant_id=tenant_id, code="MAIN", name="Main warehouse", is_default=True))
     ctx.db.commit()
     return issue_tokens(response, ctx.user, tenant_id, Role.owner)
 

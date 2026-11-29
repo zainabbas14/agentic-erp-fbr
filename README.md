@@ -6,7 +6,7 @@ A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
 a human approves it, and it is submitted to FBR.
 
-> Status: **M0 (Foundations) complete.** See the [roadmap](#roadmap).
+> Status: **M1 (masters & inventory) complete.** See the [roadmap](#roadmap).
 
 ## Stack
 
@@ -59,13 +59,41 @@ Browser ──► Next.js (:3000) ──/api/* rewrite──► FastAPI (:8000) 
   reads of tenant A return zero rows, inserts into tenant A are rejected by Postgres, and
   updates affect zero rows.
 
+### Inventory: correct under concurrency, not just in the happy path
+
+- **Ledger + balance.** Every stock change appends to `stock_movements` (append-only: the app
+  role has no `UPDATE`/`DELETE` on it) and updates `stock_levels` in the same transaction.
+- **No overselling, enforced by Postgres.** `stock_levels.qty` has a `CHECK (qty >= 0)` and
+  outflows are a single atomic `UPDATE … RETURNING`, never a read-then-write in Python.
+  `test_concurrent_issues_never_oversell` fires 20 parallel requests at the last 5 units:
+  exactly 5 succeed.
+- **All-or-nothing documents.** A multi-line posting either applies every line or none.
+  Lines are locked in a stable order so two postings can't deadlock each other.
+- **Same-tenant references.** Stock rows reference products and warehouses through composite
+  foreign keys on `(tenant_id, id)`, so even a guessed UUID from another business is rejected
+  by the database.
+- **Valuation.** Weighted average cost per product per warehouse. Outflows are recorded at
+  the current average, which becomes cost of goods sold in M2. Transfers carry cost across.
+
+### Master data built for FBR
+
+- Products carry an **HS/PCT code**, unit of measure and **sales tax treatment** (standard,
+  reduced, Third Schedule with printed retail price, exempt, zero-rated). Rules such as
+  "exempt goods must be 0%" and "Third Schedule needs an MRP" are validated on create *and*
+  re-checked on every partial update.
+- Customers and suppliers store **NTN / CNIC / STRN** (normalised from however they're typed),
+  province and registration status. A registered buyer without an NTN or CNIC is rejected,
+  because FBR would reject the invoice later.
+- **CSV import** for products and parties: dry run first, per-row error report, nothing written
+  unless every row is valid, re-importing updates by SKU/code.
+
 ### Roles
 
 | Role | Can |
 |---|---|
 | owner | everything: invite/remove members, change roles, edit business (NTN/STRN) |
-| accountant | read the audit log; invoicing and ledgers from M2 |
-| sales | sales documents from M2; WhatsApp inbox from M4 |
+| accountant | products, warehouses, stock postings, customers/suppliers, audit log |
+| sales | customers/suppliers; read products and stock (sales documents from M2) |
 | viewer | read only |
 
 Roles are read from the database on every request, not trusted from the token, so a
@@ -93,12 +121,14 @@ apps/
       core/        config, db + RLS context, security, auth dependencies, RLS migration helper
       models/      SQLAlchemy models
       services/    audit hooks, auth helpers
-      api/routes/  auth, tenants, members, audit-logs
-      schemas.py   request/response models
-    alembic/       migrations (0001 = foundations + RLS policies)
-    tests/         auth, roles, invites, audit, cross-tenant isolation
+      api/routes/  auth, tenants, members, audit-logs, products, parties, warehouses, stock
+      services/    audit hooks, auth helpers, stock posting, CSV import
+      schemas/     request/response models
+    alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory)
+    tests/         auth, roles, invites, audit, isolation, masters, stock (incl. concurrency)
   web/
-    src/app/       login, signup, accept-invite, dashboard (overview, team, audit, settings)
+    src/app/       login, signup, accept-invite, dashboard (products, stock, warehouses,
+                   customers & suppliers, team, audit, settings)
     src/lib/       API client with silent refresh, auth context
 infra/postgres/    init.sql (roles + database)
 .github/workflows/ CI: lint, type-check, migrations + tests on real Postgres, web build
@@ -110,18 +140,19 @@ infra/postgres/    init.sql (roles + database)
 # in a new Alembic migration
 from app.core.rls import enable_tenant_rls
 
-op.create_table("products", sa.Column("tenant_id", ...), ...)
-enable_tenant_rls(op, "products")
+op.create_table("invoices", sa.Column("tenant_id", ...), ...)
+enable_tenant_rls(op, "invoices")
 ```
 
-Then add a test in `test_isolation.py` for the new table.
+Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <fk>)`, as
+`stock_movements` does, and add the table to the isolation tests.
 
 ## Roadmap
 
 | | Milestone | Status |
 |---|---|---|
 | M0 | Foundations: auth, roles, multi-tenancy (RLS), audit log, CI | ✅ |
-| M1 | Masters & inventory: products (HS codes, tax rates), customers/suppliers (NTN/STRN), warehouses, stock movements | |
+| M1 | Masters & inventory: products (HS codes, tax rates), customers/suppliers (NTN/STRN), warehouses, stock movements | ✅ |
 | M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | |
 | M3 | FBR digital invoicing: PRAL sandbox, pre-submission validation, retry queue, FBR invoice number + QR | |
 | M4 | WhatsApp CRM + agents: order extraction (English/Urdu/Roman Urdu), human approval, follow-ups, mismatch-risk agent | |
