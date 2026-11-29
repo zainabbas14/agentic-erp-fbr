@@ -1,6 +1,6 @@
 # agentic-erp-fbr
 
-[![CI](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml)
+[![CI](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in and an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
@@ -132,3 +132,7 @@ Then add a test in `test_isolation.py` for the new table.
 - Invite emails: M0 returns a shareable link; email delivery comes in M5.
 - Login rate limiting and lockout: M5.
 - Password reset: M5.
+
+## License
+
+[MIT](LICENSE) © 2026 Zain Abbas
