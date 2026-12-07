@@ -16,6 +16,7 @@ const NAV = [
   { href: "/dashboard/sales", label: "Sales", show: () => true },
   { href: "/dashboard/purchases", label: "Purchases", show: () => true },
   { href: "/dashboard/payments", label: "Payments", show: () => true },
+  { href: "/dashboard/fbr", label: "FBR submissions", show: () => true },
   { href: "/dashboard/parties", label: "Customers & suppliers", show: () => true },
   { href: "/dashboard/reports", label: "Reports", show: () => true },
   { section: "Admin" },

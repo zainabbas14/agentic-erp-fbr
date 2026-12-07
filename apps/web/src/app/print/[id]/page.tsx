@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { api, fmt } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -14,12 +15,29 @@ const SALE_TYPE: Record<string, string> = {
   zero_rated: "Zero-rated",
 };
 
-/** Printable document. FBR invoice number and QR code are added in M3. */
+/** FBR's spec: QR version 2 (25×25 modules), printed at 1 × 1 inch. Falls back to the
+ * smallest version that fits if a number is ever too long for version 2. */
+function useFbrQr(value: string | null): string | null {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!value) return setSrc(null);
+    const opts = { errorCorrectionLevel: "L" as const, margin: 1, width: 192 };
+    QRCode.toDataURL(value, { ...opts, version: 2 })
+      .catch(() => QRCode.toDataURL(value, opts))
+      .then(setSrc)
+      .catch(() => setSrc(null));
+  }, [value]);
+  return src;
+}
+
+/** Printable document, with FBR invoice number and QR code once FBR has accepted it. */
 export default function PrintPage() {
   const { id } = useParams<{ id: string }>();
   const { me, loading } = useAuth();
   const [doc, setDoc] = useState<Doc | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [logo, setLogo] = useState(true);
+  const qr = useFbrQr(doc?.fbr_invoice_number ?? null);
 
   useEffect(() => {
     if (loading) return;
@@ -53,9 +71,30 @@ export default function PrintPage() {
           <p className="font-mono">{doc.number}</p>
           <p>Date: {doc.doc_date}</p>
           {doc.due_date && <p>{doc.doc_type === "quotation" ? "Valid until" : "Due"}: {doc.due_date}</p>}
-          {doc.doc_type === "sales_invoice" && <p className="mt-1 text-xs text-slate-500">FBR invoice no.: pending</p>}
+          {doc.doc_type === "sales_invoice" && doc.fbr_status && !doc.fbr_invoice_number && (
+            <p className="mt-1 text-xs text-amber-700">FBR invoice no.: {doc.fbr_status === "pending" ? "being issued" : doc.fbr_status}</p>
+          )}
         </div>
       </header>
+
+      {doc.fbr_invoice_number && (
+        <section className="flex items-center justify-end gap-4 border-b border-slate-300 py-3">
+          {logo && (
+            // Official "FBR Digital Invoicing System" image from PRAL's DI API spec; see README.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/fbr-di-logo.png" alt="FBR Digital Invoicing System" style={{ height: "1in" }} onError={() => setLogo(false)} />
+          )}
+          <div className="text-right">
+            <p className="text-xs text-slate-500 uppercase">FBR invoice number</p>
+            <p className="font-mono font-semibold">{doc.fbr_invoice_number}</p>
+            {doc.fbr_dated && <p className="text-xs text-slate-500">{doc.fbr_dated}</p>}
+          </div>
+          {qr && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt={`QR code for FBR invoice ${doc.fbr_invoice_number}`} style={{ width: "1in", height: "1in" }} />
+          )}
+        </section>
+      )}
 
       <section className="grid grid-cols-2 gap-6 py-4">
         <div>

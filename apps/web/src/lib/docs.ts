@@ -6,6 +6,22 @@ export type DocType =
   | "purchase_order"
   | "goods_receipt"
   | "purchase_bill";
+export type FbrStatus = "pending" | "accepted" | "rejected" | "failed";
+
+export const FBR_TONE: Record<FbrStatus, string> = {
+  pending: "bg-sky-100 text-sky-900",
+  accepted: "bg-emerald-100 text-emerald-900",
+  rejected: "bg-red-100 text-red-900",
+  failed: "bg-amber-100 text-amber-900",
+};
+
+export const FBR_LABEL: Record<FbrStatus, string> = {
+  pending: "FBR: sending",
+  accepted: "FBR: accepted",
+  rejected: "FBR: rejected",
+  failed: "FBR: failed",
+};
+
 export type DocStatus = "draft" | "open" | "partial" | "closed" | "posted" | "cancelled";
 
 export interface DocLine {
@@ -48,6 +64,8 @@ export interface DocSummary {
   total: string;
   amount_settled: string;
   outstanding: string;
+  fbr_status: FbrStatus | null;
+  fbr_invoice_number: string | null;
 }
 export interface Doc extends DocSummary {
   warehouse_id: string | null;
@@ -64,6 +82,10 @@ export interface Doc extends DocSummary {
   sales_tax_total: string;
   further_tax_total: string;
   posted_at: string | null;
+  fbr_dated: string | null;
+  fbr_attempts: number;
+  fbr_next_attempt_at: string | null;
+  fbr_errors: { item: string; code: string; message: string }[] | null;
   lines: DocLine[];
   source: DocLink | null;
   children: DocLink[];

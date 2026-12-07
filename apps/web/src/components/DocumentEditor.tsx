@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { StatusBadge } from "@/components/DocList";
+import { FbrBadge, StatusBadge } from "@/components/DocList";
+import { FbrPanel } from "@/components/FbrPanel";
 import { TextArea } from "@/components/kit";
 import { Alert, Button, Card, cx, errorText, Field, Select } from "@/components/ui";
 import { api, del, fmt, Listing, Party, post, Product, Warehouse } from "@/lib/api";
@@ -51,6 +52,7 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
   const [notes, setNotes] = useState(doc?.notes ?? "");
   const [lines, setLines] = useState<LineState[]>(toLines(doc));
   const [dirty, setDirty] = useState(!doc);
+  const [fbrEnabled, setFbrEnabled] = useState(!!initial?.fbr_status);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -60,8 +62,10 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
       api<Listing<Party>>(`/parties?type=${kind}&active=true&limit=200`),
       api<Listing<Product>>("/products?active=true&limit=200"),
       api<Warehouse[]>("/warehouses"),
+      api<{ enabled: boolean }>("/fbr/settings"),
     ])
-      .then(([p, pr, w]) => {
+      .then(([p, pr, w, fbr]) => {
+        setFbrEnabled((x) => x || fbr.enabled);
         setParties(p.items);
         setProducts(pr.items);
         setWarehouses(w.filter((x) => x.is_active));
@@ -70,6 +74,17 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
       .catch((e) => setError(errorText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta.side]);
+
+  // While FBR is still sending, poll so the number appears without a reload.
+  useEffect(() => {
+    if (doc?.fbr_status !== "pending") return;
+    const t = setInterval(() => {
+      api<Doc>(`/documents/${doc.id}`)
+        .then((d) => (d.fbr_status !== doc.fbr_status || d.fbr_attempts !== doc.fbr_attempts) && setDoc(d))
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [doc?.fbr_status, doc?.fbr_attempts, doc?.id]);
 
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
   const touch = () => setDirty(true);
@@ -195,6 +210,7 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
           <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold">
             {meta.label} {doc?.number ?? (doc ? "(draft)" : "(new)")}
             {doc && <StatusBadge status={doc.status} />}
+            {doc && <FbrBadge status={doc.fbr_status} />}
           </h1>
           {doc?.source && (
             <p className="mt-1 text-sm text-slate-600">
@@ -445,6 +461,8 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
           )}
         </div>
       </Card>
+
+      {doc && docType === "sales_invoice" && fbrEnabled && <FbrPanel doc={doc} onChange={setDoc} />}
 
       {doc && doc.children.length > 0 && (
         <Card title="Follow-on documents">

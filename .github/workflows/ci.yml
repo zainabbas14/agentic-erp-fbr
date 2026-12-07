@@ -30,7 +30,7 @@ jobs:
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
       - name: Type-check
-        run: uv run mypy app
+        run: uv run mypy app fbr_mock
       - name: Tests (migrations + RLS isolation)
         run: uv run pytest -q
 

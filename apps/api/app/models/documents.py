@@ -30,7 +30,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TenantScoped, Timestamps, UUIDPk
@@ -58,6 +58,13 @@ class DocStatus(enum.StrEnum):
     closed = "closed"  # fully fulfilled / converted / fully billed
     posted = "posted"  # financial document in the books
     cancelled = "cancelled"
+
+
+class FbrStatus(enum.StrEnum):
+    pending = "pending"  # queued or waiting to retry
+    accepted = "accepted"  # FBR returned an invoice number
+    rejected = "rejected"  # FBR said the data is invalid: fix with a credit note + new invoice
+    failed = "failed"  # gave up after retries, or the token was refused: retry by hand
 
 
 class PaymentDirection(enum.StrEnum):
@@ -134,6 +141,15 @@ class Document(UUIDPk, TenantScoped, Timestamps, Base):
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     posted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # FBR submission state (sales invoices of businesses with FBR enabled). Doubles as a
+    # transactional outbox: posting sets `pending` in the same commit as the invoice.
+    fbr_status: Mapped[FbrStatus | None] = mapped_column(_enum(FbrStatus, "fbr_status"))
+    fbr_invoice_number: Mapped[str | None] = mapped_column(String(64))
+    fbr_dated: Mapped[str | None] = mapped_column(String(32))
+    fbr_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fbr_next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fbr_errors: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
 
     lines: Mapped[list["DocumentLine"]] = relationship(
         order_by="DocumentLine.line_no", cascade="all, delete-orphan", lazy="selectin"
@@ -288,4 +304,28 @@ class LedgerEntry(TenantScoped, Base):
     source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     number: Mapped[str] = mapped_column(String(32), nullable=False)
     amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FbrAttempt(TenantScoped, Base):
+    """Append-only log of every call made to PRAL: what was sent and what came back."""
+
+    __tablename__ = "fbr_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "document_id"],
+            ["documents.tenant_id", "documents.id"],
+            name="fk_fbr_attempts_document",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    endpoint: Mapped[str] = mapped_column(String(40), nullable=False)  # postinvoicedata_sb …
+    http_status: Mapped[int | None] = mapped_column(Integer)  # None = no response (timeout)
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)  # accepted|rejected|retry|…
+    request: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    response: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

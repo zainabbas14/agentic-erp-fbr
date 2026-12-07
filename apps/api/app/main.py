@@ -7,6 +7,7 @@ from app.api.routes import (
     audit,
     auth,
     documents,
+    fbr,
     members,
     meta,
     parties,
@@ -28,7 +29,7 @@ _ = audit_hooks
 
 app = FastAPI(
     title="agentic-erp-fbr API",
-    version="0.3.0",
+    version="0.4.0",
     description="Multi-tenant ERP with FBR digital invoicing and a WhatsApp CRM agent.",
 )
 
@@ -51,6 +52,7 @@ app.include_router(stock.router)
 app.include_router(documents.router)
 app.include_router(payments.router)
 app.include_router(reports.router)
+app.include_router(fbr.router)
 app.include_router(meta.router)
 
 

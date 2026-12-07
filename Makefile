@@ -20,7 +20,7 @@ api-test:
 	cd apps/api && uv run pytest
 
 api-lint:
-	cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run mypy app
+	cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run mypy app fbr_mock
 
 web-lint:
 	cd apps/web && npm run lint && npm run typecheck

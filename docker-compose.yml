@@ -30,10 +30,13 @@ services:
   api:
     build: ./apps/api
     env_file: .env
-    environment:
+    environment: &api_env
       DATABASE_URL: postgresql+psycopg://erp_app:erp_app@postgres:5432/erp
       DATABASE_URL_MIGRATIONS: postgresql+psycopg://erp_owner:erp_owner@postgres:5432/erp
       REDIS_URL: redis://redis:6379/0
+      # Local mock of PRAL. For FBR's real gateway set https://gw.fbr.gov.pk in .env
+      # and remove this line.
+      FBR_API_BASE: http://fbr-mock:8090
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
       - ./apps/api:/app
@@ -44,6 +47,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Sends posted invoices to FBR (or the mock): retries, backoff, attempt log.
+  worker:
+    build: ./apps/api
+    env_file: .env
+    environment: *api_env
+    command: python -m app.worker
+    volumes:
+      - ./apps/api:/app
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Stand-in for PRAL's DI API (same paths, auth, responses and error codes).
+  fbr-mock:
+    build: ./apps/api
+    command: uvicorn fbr_mock.main:app --host 0.0.0.0 --port 8090
+    ports:
+      - "8090:8090"
 
   web:
     build: ./apps/web

@@ -6,7 +6,7 @@ A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
 a human approves it, and it is submitted to FBR.
 
-> Status: **M2 (sales & purchase chains, payments, ledgers) complete.** See the [roadmap](#roadmap).
+> Status: **M3 (FBR digital invoicing) complete**, running against a local mock of PRAL's API. See the [roadmap](#roadmap).
 
 ## Stack
 
@@ -28,6 +28,7 @@ make up                   # postgres, redis, api (runs migrations), web
 
 - Web: http://localhost:3000 (create a business at `/signup`)
 - API docs: http://localhost:8000/docs
+- Mock PRAL (FBR) API: http://localhost:8090/docs
 
 Run the API tests (needs a Postgres superuser URL; the compose Postgres works):
 
@@ -43,7 +44,10 @@ TEST_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/po
 Browser ──► Next.js (:3000) ──/api/* rewrite──► FastAPI (:8000) ──► Postgres (RLS)
              access token in memory               │ sets app.tenant_id / app.user_id
              refresh token = httpOnly cookie      │ per transaction
-                                                  └─► Redis (queues, M3+)
+                                                  │
+                         worker (python -m app.worker) ──► PRAL DI API
+                         claims queued invoices,           (mock on :8090, or
+                         retries with backoff              https://gw.fbr.gov.pk)
 ```
 
 ### Multi-tenancy: enforced by the database, not just the code
@@ -123,6 +127,53 @@ items with a tax adviser.*
   (overridable by an owner or accountant).
 - **Output and input sales tax registers** for any period, with CSV export.
 
+### FBR digital invoicing (PRAL DI API)
+
+```
+post invoice ──► same transaction: fbr_status = pending  (outbox)
+                          │
+worker ──► fbr_claim_due() ──► per-tenant RLS context ──► POST postinvoicedata[_sb]
+                                  │
+        accepted: FBR invoice number + QR on the printout
+        rejected: FBR's error codes per line, no retry (fix = credit note + new invoice)
+        timeout / 5xx: exponential backoff, 30 s → 1 h, gives up after 8 tries
+        401: fails fast until the token is fixed, then "Retry now"
+```
+
+- **Pre-flight before posting.** A posted invoice can't be edited, so the checks FBR would
+  certainly fail (missing HS code, buyer NTN, seller province, self-invoicing…) run while it
+  is still a draft and quote FBR's error code. *Check with FBR* calls PRAL's validate
+  endpoint on a draft without registering anything.
+- **Transactional outbox.** Queuing happens in the same commit as the posting, so an invoice
+  can never be saved without being queued, or queued without being saved.
+- **Multi-tenant worker under RLS.** The worker connects as the restricted app role. A narrow
+  `SECURITY DEFINER` function leases due jobs across businesses (`FOR UPDATE SKIP LOCKED`),
+  then each job runs under its own tenant's RLS context. Parallel workers never send the same
+  invoice twice (`test_parallel_workers_never_send_the_same_invoice_twice`).
+- **Every call is logged**: request, response, HTTP status, outcome and duration, in an
+  append-only table, viewable per invoice.
+- **Tokens encrypted at rest** (Fernet, key from the environment); the API only ever returns
+  the last 4 characters.
+- **Printed invoice** shows the FBR invoice number and a QR code at FBR's specification
+  (version 2, 25×25 modules, 1 × 1 inch).
+
+**Local mock vs. the real thing.** `fbr_mock/` is a stand-in for PRAL's API built from PRAL's
+*Technical Specification for DI API v1.12*: same paths, Bearer auth, `validationResponse`
+envelope and error codes for the rules it checks (registration numbers, provinces, sale
+types, HS codes, Third Schedule retail price, sales tax arithmetic…). It is not FBR. It can
+also simulate outages (`POST /_mock/outage`) to show the retry path. To go live:
+
+1. Get a PRAL token from IRIS (Digital Invoicing) for a sales-tax registered NTN.
+2. Set `FBR_API_BASE=https://gw.fbr.gov.pk` in `.env` and remove the mock override in
+   `docker-compose.yml`; set your own `FBR_TOKEN_KEY`.
+3. In Business settings → FBR digital invoicing, paste the token, pick *Sandbox*, enable.
+   Sandbox invoices carry a `scenarioId`; the mapping in `app/services/fbr/payload.py`
+   follows PRAL's published scenarios, so check it against the ones PRAL assigns you.
+4. FBR requires its Digital Invoicing logo on printed invoices: save the image from PRAL's
+   spec as `apps/web/public/fbr-di-logo.png` and it appears next to the QR code.
+
+Credit/debit notes aren't sent to FBR yet; only sales invoices are.
+
 ### Master data built for FBR
 
 - Products carry an **HS/PCT code**, unit of measure and **sales tax treatment** (standard,
@@ -172,16 +223,20 @@ apps/
       api/routes/  auth, tenants, members, audit-logs, products, parties, warehouses, stock,
                    documents, payments, reports
       services/    audit hooks, auth, stock posting, CSV import, tax maths, numbering,
-                   document engine, payments, reports
+                   document engine, payments, reports, fbr/ (payload, pre-flight, client,
+                   submission)
+      worker.py    background FBR sender
       schemas/     request/response models
+    fbr_mock/      local stand-in for PRAL's DI API
     alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory,
-                   0003 documents & payments)
-    tests/         auth, roles, invites, audit, isolation, masters, stock, tax, documents
-                   (incl. concurrency tests for stock and numbering)
+                   0003 documents & payments, 0004 FBR digital invoicing)
+    tests/         auth, roles, invites, audit, isolation, masters, stock, tax, documents,
+                   FBR (incl. concurrency tests for stock, numbering and the FBR worker)
   web/
     src/app/       login, signup, accept-invite, dashboard (sales, purchases, document
                    editor, payments, reports, products, stock, warehouses, customers &
-                   suppliers, team, audit, settings), printable invoice
+                   suppliers, FBR submissions, team, audit, settings), printable invoice
+                   with FBR number and QR
     src/lib/       API client with silent refresh, auth context
 infra/postgres/    init.sql (roles + database)
 .github/workflows/ CI: lint, type-check, migrations + tests on real Postgres, web build
@@ -207,7 +262,7 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 | M0 | Foundations: auth, roles, multi-tenancy (RLS), audit log, CI | ✅ |
 | M1 | Masters & inventory: products (HS codes, tax rates), customers/suppliers (NTN/STRN), warehouses, stock movements | ✅ |
 | M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | ✅ |
-| M3 | FBR digital invoicing: PRAL sandbox, pre-submission validation, retry queue, FBR invoice number + QR | |
+| M3 | FBR digital invoicing: PRAL integration (local mock), pre-submission validation, retry queue, FBR invoice number + QR | ✅ |
 | M4 | WhatsApp CRM + agents: order extraction (English/Urdu/Roman Urdu), human approval, follow-ups, mismatch-risk agent | |
 | M5 | Production polish: dashboards, sales tax return prep, agent eval suite, observability, live demo | |
 
@@ -217,6 +272,9 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 - Login rate limiting and lockout: M5.
 - Password reset: M5.
 - Payments can't be voided yet; record a reversing entry by hand until then.
+- FBR: credit/debit notes aren't submitted yet. PRAL has no idempotency key, so if FBR
+  accepts an invoice but the reply is lost, a retry could register it twice; the attempt log
+  keeps everything needed to reconcile.
 
 ## License
 

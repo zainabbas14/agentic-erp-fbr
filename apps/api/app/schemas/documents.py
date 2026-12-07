@@ -18,6 +18,10 @@ __all__ = [
     "DocumentOut",
     "DocumentSummary",
     "DocumentUpdate",
+    "FbrAttemptOut",
+    "FbrSettingsIn",
+    "FbrSettingsOut",
+    "FbrValidationOut",
     "LineIn",
     "LineOut",
     "OutstandingDoc",
@@ -117,6 +121,8 @@ class DocumentSummary(_Out):
     total: Decimal
     amount_settled: Decimal
     outstanding: Decimal = Decimal(0)
+    fbr_status: str | None = None
+    fbr_invoice_number: str | None = None
     created_at: datetime
 
 
@@ -135,6 +141,12 @@ class DocumentOut(DocumentSummary):
     sales_tax_total: Decimal
     further_tax_total: Decimal
     posted_at: datetime | None
+    fbr_status: str | None = None
+    fbr_invoice_number: str | None = None
+    fbr_dated: str | None = None
+    fbr_attempts: int = 0
+    fbr_next_attempt_at: datetime | None = None
+    fbr_errors: list[dict[str, str]] | None = None
     lines: list[LineOut]
     source: DocLink | None = None
     children: list[DocLink] = []
@@ -249,3 +261,36 @@ class TaxRegisterOut(BaseModel):
     sales_tax: Decimal
     further_tax: Decimal
     total: Decimal
+
+
+class FbrSettingsIn(BaseModel):
+    enabled: bool | None = None
+    environment: Literal["sandbox", "production"] | None = None
+    token: Annotated[str, Field(min_length=8, max_length=500)] | None = None
+
+
+class FbrSettingsOut(BaseModel):
+    enabled: bool
+    environment: str
+    token_hint: str | None
+    api_base: str
+    using_mock: bool
+
+
+class FbrAttemptOut(_Out):
+    id: int
+    endpoint: str
+    http_status: int | None
+    outcome: str
+    error: str | None
+    duration_ms: int
+    request: dict[str, object]
+    response: dict[str, object] | None
+    created_at: datetime
+
+
+class FbrValidationOut(BaseModel):
+    valid: bool
+    outcome: str
+    errors: list[dict[str, str]]
+    message: str | None

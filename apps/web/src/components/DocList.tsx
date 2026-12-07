@@ -5,7 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { SearchBox, useDebounced } from "@/components/kit";
 import { Alert, Button, Card, cx, errorText } from "@/components/ui";
 import { api, fmt, Listing } from "@/lib/api";
-import { DOC, DocSummary, DocType, payState, STATUS_TONE } from "@/lib/docs";
+import { DOC, DocSummary, DocType, FBR_LABEL, FBR_TONE, FbrStatus, payState, STATUS_TONE } from "@/lib/docs";
+
+export function FbrBadge({ status }: { status: FbrStatus | null }) {
+  if (!status) return null;
+  return <span className={cx("ml-1 rounded px-1.5 py-0.5 text-xs font-medium", FBR_TONE[status])}>{FBR_LABEL[status]}</span>;
+}
 
 export function StatusBadge({ status }: { status: string }) {
   return <span className={cx("rounded px-1.5 py-0.5 text-xs font-medium capitalize", STATUS_TONE[status as keyof typeof STATUS_TONE])}>{status}</span>;
@@ -87,6 +92,7 @@ export function DocList({ title, tabs, canCreate }: { title: string; tabs: DocTy
                   <td className="py-2">
                     <StatusBadge status={d.status} />
                     {pay && <span className={cx("ml-1 text-xs", pay === "paid" ? "text-emerald-700" : "text-amber-700")}>{pay}</span>}
+                    <FbrBadge status={d.fbr_status} />
                   </td>
                   <td className="py-2 text-right tabular-nums">{fmt.money(d.total)}</td>
                   <td className="py-2 text-right tabular-nums">{pay ? fmt.money(d.outstanding) : ""}</td>

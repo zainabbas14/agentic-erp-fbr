@@ -48,6 +48,11 @@ class Tenant(UUIDPk, Timestamps, SoftDelete, Base):
     further_tax_rate: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal("4.00")
     )
+    # FBR Digital Invoicing. The PRAL token is stored encrypted (app.core.crypto).
+    fbr_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fbr_environment: Mapped[str] = mapped_column(String(10), nullable=False, default="sandbox")
+    fbr_token_encrypted: Mapped[str | None] = mapped_column(String(1000))
+    fbr_token_hint: Mapped[str | None] = mapped_column(String(10))
 
 
 class User(UUIDPk, Timestamps, SoftDelete, Base):

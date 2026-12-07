@@ -21,6 +21,16 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 14
     invite_ttl_hours: int = 72
 
+    # FBR Digital Invoicing (PRAL). Defaults point at the local mock; set the real gateway
+    # (https://gw.fbr.gov.pk) and a business's PRAL token to go live.
+    fbr_api_base: str = "http://localhost:8090"
+    # Fernet key that encrypts each business's PRAL token at rest. Generate your own:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    fbr_token_key: str = "ZGV2LW9ubHkta2V5LWZvci1sb2NhbC11c2UtMDAwMCE="  # dev only
+    fbr_timeout_seconds: float = 20.0
+    fbr_max_attempts: int = 8
+    fbr_worker_interval_seconds: float = 3.0
+
     cors_origins: str = "http://localhost:3000"
     web_base_url: str = "http://localhost:3000"
 

@@ -32,6 +32,8 @@ from app.models import (
 )
 from app.schemas import DocumentUpdate, LineIn
 from app.services import stock
+from app.services.fbr import preflight as fbr_preflight
+from app.services.fbr import submit as fbr_submit
 from app.services.numbering import next_number
 from app.services.tax import compute_line
 
@@ -518,6 +520,13 @@ def issue_or_post(
         and not (party.ntn or party.cnic)
     ):
         raise DocError("Registered buyers need an NTN or CNIC before invoicing")
+    if fbr_submit.applies(doc, actor.tenant):
+        # A posted invoice is immutable, so refuse now what FBR would certainly reject.
+        issues = fbr_preflight.problems(doc, actor.tenant)
+        if issues:
+            raise DocError(
+                "Fix these before posting (FBR would reject it): " + "; ".join(issues), 422
+            )
 
     doc.number = next_number(db, actor.tenant.id, doc.doc_type.value, doc.doc_date)
     doc.status = DocStatus.open if doc.doc_type in ISSUED_TYPES else DocStatus.posted
@@ -536,6 +545,8 @@ def issue_or_post(
     _ledger(db, actor, doc)
     if doc.doc_type == DocType.credit_note:
         _apply_credit_note(db, actor, doc)
+    if fbr_submit.applies(doc, actor.tenant):
+        fbr_submit.enqueue(doc)  # same transaction as the posting: the outbox pattern
     db.flush()
     return doc
 
