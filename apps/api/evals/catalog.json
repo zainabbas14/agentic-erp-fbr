@@ -1,0 +1,13 @@
+[
+  {"sku": "RICE-5KG", "name": "Basmati rice 5kg", "uom": "KG"},
+  {"sku": "SUGAR-1KG", "name": "Sugar 1kg", "uom": "KG"},
+  {"sku": "OIL-1L", "name": "Cooking oil 1L", "uom": "Liter"},
+  {"sku": "FLOUR-10KG", "name": "Chakki flour 10kg", "uom": "KG"},
+  {"sku": "TEA-900G", "name": "Tea leaves 900g", "uom": "Numbers, pieces, units"},
+  {"sku": "MILK-1L", "name": "UHT milk 1L", "uom": "Liter"},
+  {"sku": "GHEE-1KG", "name": "Banaspati ghee 1kg", "uom": "KG"},
+  {"sku": "DAAL-MASOOR", "name": "Masoor lentils 1kg", "uom": "KG"},
+  {"sku": "JUICE-1L", "name": "Mango juice 1L", "uom": "Liter"},
+  {"sku": "SALT-800G", "name": "Iodised salt 800g", "uom": "Numbers, pieces, units"},
+  {"sku": "SOAP-BAR", "name": "Bath soap bar", "uom": "Numbers, pieces, units"}
+]

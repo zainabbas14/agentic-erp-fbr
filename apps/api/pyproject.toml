@@ -44,7 +44,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S608", "E501"]
+"tests/**" = ["S101", "S608", "E501", "RUF001", "RUF003"]
+"app/ai/**" = ["RUF001", "RUF002", "RUF003"]  # Urdu text is intentional
 "alembic/**" = ["E501", "S608"]  # role name comes from settings, not user input
 
 [tool.mypy]

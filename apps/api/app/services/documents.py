@@ -48,7 +48,7 @@ class DocError(Exception):
 @dataclass(frozen=True)
 class Actor:
     tenant: Tenant
-    user_id: uuid.UUID
+    user_id: uuid.UUID | None  # None = the system (e.g. the WhatsApp agent drafting an order)
 
 
 # Which document each type converts into, and the source states that allow it.

@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.routes import (
+    ai,
     audit,
     auth,
     documents,
@@ -17,6 +18,7 @@ from app.api.routes import (
     stock,
     tenants,
     warehouses,
+    whatsapp,
 )
 from app.core.config import get_settings
 from app.core.db import engine
@@ -29,7 +31,7 @@ _ = audit_hooks
 
 app = FastAPI(
     title="agentic-erp-fbr API",
-    version="0.4.0",
+    version="0.5.0",
     description="Multi-tenant ERP with FBR digital invoicing and a WhatsApp CRM agent.",
 )
 
@@ -53,6 +55,8 @@ app.include_router(documents.router)
 app.include_router(payments.router)
 app.include_router(reports.router)
 app.include_router(fbr.router)
+app.include_router(whatsapp.router)
+app.include_router(ai.router)
 app.include_router(meta.router)
 
 

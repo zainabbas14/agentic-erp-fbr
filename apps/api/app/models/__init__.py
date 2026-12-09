@@ -1,5 +1,14 @@
 from app.models.base import Base
 from app.models.core import AuditLog, Invitation, Membership, Role, Tenant, User
+from app.models.crm import (
+    AgentStatus,
+    AiRun,
+    Conversation,
+    Message,
+    MessageDirection,
+    Suggestion,
+    SuggestionStatus,
+)
 from app.models.documents import (
     PURCHASE_TYPES,
     SALES_TYPES,
@@ -30,8 +39,11 @@ from app.models.inventory import (
 __all__ = [
     "PURCHASE_TYPES",
     "SALES_TYPES",
+    "AgentStatus",
+    "AiRun",
     "AuditLog",
     "Base",
+    "Conversation",
     "DocStatus",
     "DocType",
     "Document",
@@ -42,6 +54,8 @@ __all__ = [
     "Invitation",
     "LedgerEntry",
     "Membership",
+    "Message",
+    "MessageDirection",
     "MovementKind",
     "Party",
     "Payment",
@@ -54,6 +68,8 @@ __all__ = [
     "SaleType",
     "StockLevel",
     "StockMovement",
+    "Suggestion",
+    "SuggestionStatus",
     "Tenant",
     "User",
     "Warehouse",

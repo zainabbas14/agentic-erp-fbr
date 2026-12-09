@@ -1,0 +1,16 @@
+{"id": "h-en-01", "text": "Kindly dispatch forty bags of flour and 10 ghee to our Saddar branch", "intent": "order", "language": "en", "items": [["FLOUR-10KG", 40], ["GHEE-1KG", 10]]}
+{"id": "h-en-02", "text": "Could you share today's rates for rice, sugar and oil?", "intent": "price_inquiry", "language": "en", "items": [["RICE-5KG", 1], ["SUGAR-1KG", 1], ["OIL-1L", 1]]}
+{"id": "h-en-03", "text": "Cheque for 120,000 has been deposited, please check", "intent": "payment", "language": "en", "items": []}
+{"id": "h-en-04", "text": "We got 6 juice bottles short in the last delivery", "intent": "complaint", "language": "en", "items": [["JUICE-1L", 6]]}
+{"id": "h-en-05", "text": "pls add 2 cartons milk and 1 tea to my order", "intent": "order", "language": "en", "items": [["MILK-1L", 2], ["TEA-900G", 1]]}
+{"id": "h-ru-01", "text": "Bhai jaan 25 bori basmati aur 10 ghee ke dabbay bhijwa dein", "intent": "order", "language": "roman_ur", "items": [["RICE-5KG", 25], ["GHEE-1KG", 10]]}
+{"id": "h-ru-02", "text": "tel ki qeemat kya chal rahi hai?", "intent": "price_inquiry", "language": "roman_ur", "items": [["OIL-1L", 1]]}
+{"id": "h-ru-03", "text": "aata available hai? 30 bori chahiye thi", "intent": "order", "language": "roman_ur", "items": [["FLOUR-10KG", 30]]}
+{"id": "h-ru-04", "text": "kal wala order cancel kar dein please", "intent": "other", "language": "roman_ur", "items": []}
+{"id": "h-ru-05", "text": "easypaisa pe 15000 jama karwa diye hain", "intent": "payment", "language": "roman_ur", "items": []}
+{"id": "h-ru-06", "text": "sabun ke 2 darjan aur namak 20 packet", "intent": "order", "language": "roman_ur", "items": [["SOAP-BAR", 24], ["SALT-800G", 20]]}
+{"id": "h-ur-01", "text": "دس بوری چاول اور پانچ گھی بھیج دیں", "intent": "order", "language": "ur", "items": [["RICE-5KG", 10], ["GHEE-1KG", 5]]}
+{"id": "h-ur-02", "text": "چینی کا ریٹ بتا دیں", "intent": "price_inquiry", "language": "ur", "items": [["SUGAR-1KG", 1]]}
+{"id": "h-ur-03", "text": "پچھلا آرڈر ابھی تک نہیں پہنچا", "intent": "complaint", "language": "ur", "items": []}
+{"id": "h-ur-04", "text": "۳۰ دودھ اور ۱۰ جوس چاہیے", "intent": "order", "language": "ur", "items": [["MILK-1L", 30], ["JUICE-1L", 10]]}
+{"id": "h-mx-01", "text": "Rice 5kg wali 12 bori, sugar 8, aur oil 1L ki 6 bottles", "intent": "order", "language": "roman_ur", "items": [["RICE-5KG", 12], ["SUGAR-1KG", 8], ["OIL-1L", 6]]}

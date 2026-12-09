@@ -6,7 +6,7 @@ A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in an
 **agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
 a human approves it, and it is submitted to FBR.
 
-> Status: **M3 (FBR digital invoicing) complete**, running against a local mock of PRAL's API. See the [roadmap](#roadmap).
+> Status: **M4 (WhatsApp CRM + AI agents) complete.** FBR runs against a local mock of PRAL's API; WhatsApp runs through an in-app simulator that uses Meta's webhook format. See the [roadmap](#roadmap).
 
 ## Stack
 
@@ -48,6 +48,9 @@ Browser ──► Next.js (:3000) ──/api/* rewrite──► FastAPI (:8000) 
                          worker (python -m app.worker) ──► PRAL DI API
                          claims queued invoices,           (mock on :8090, or
                          retries with backoff              https://gw.fbr.gov.pk)
+                         runs the WhatsApp agent ────────► LLM (Anthropic / OpenAI-
+                                                           compatible / offline rules)
+Meta WhatsApp ──signed webhook──► /webhooks/whatsapp (or the in-app simulator)
 ```
 
 ### Multi-tenancy: enforced by the database, not just the code
@@ -126,6 +129,68 @@ items with a tax adviser.*
   payable **aging** (not due, 1–30, 31–60, 61–90, 90+), and **credit limits** on invoicing
   (overridable by an owner or accountant).
 - **Output and input sales tax registers** for any period, with CSV export.
+
+### AI agents: WhatsApp orders, "Ask your data", risk checks
+
+```
+WhatsApp message ─► signed webhook ─► inbox (idempotent on message id)
+   ─► agent: identify customer ─► read intent + items (LLM or rules)
+   ─► ERP: catalogue check, prices, tax, stock ─► DRAFT sales order
+   ─► reply draft in the customer's language ─► number grounding check
+   ─► suggestion ─► a person approves / edits / dismisses ─► order issued, reply sent
+```
+
+**Design rules for the agents**
+
+- **The model proposes, the ERP decides.** The model only suggests intent, SKUs and
+  quantities. Every SKU is checked against the catalogue; prices, tax and totals always come
+  from the ERP's own tax engine, never from the model. Unknown SKUs the model invents are
+  dropped and listed as "not in catalogue" (`test_llm_extraction_is_checked_against_the_catalogue`).
+- **Grounded replies.** Every number in a model-written reply must be one the ERP supplied.
+  If the model invents or miscopies a figure, its draft is discarded for a template built
+  from the same facts (`test_ungrounded_llm_reply_is_replaced_by_template`).
+- **Human in the loop.** The agent can only create a *draft* order and an *unsent* reply.
+  Issuing the order and sending the message happen when a person approves.
+- **Degrades instead of failing.** If the model API is down or misconfigured, the agent
+  falls back to the rule-based reader, so no message is dropped.
+- **Ask your data without SQL.** Questions are answered by a tool-calling loop over five
+  read-only, tenant-scoped tools (sales summary, receivables/payables aging, document search,
+  stock levels, FBR status). The model never writes queries, and every answer comes with the
+  trace of tool calls behind it.
+- **Observable.** Every model call is logged (purpose, provider, model, latency, tokens,
+  errors) in an append-only table, summarised in Business settings.
+- **Provider-agnostic, no SDKs.** One small adapter over plain HTTP: Anthropic's Messages API
+  and any OpenAI-compatible API (OpenAI, Groq, a local Ollama). `LLM_PROVIDER=heuristic`
+  (the default) runs fully offline with rules, so the demo and CI need no key.
+
+**Risk checks before posting** an invoice flag what's legal but usually a mistake: selling
+below average cost, a tax rate changed from the product's, a discount over 20%, a price over
+20% below list, or a quantity over 3× the customer's largest previous order.
+
+**WhatsApp.** The webhook follows Meta's Cloud API format, verifies `X-Hub-Signature-256`,
+answers Meta's `hub.challenge` subscription check, and ignores redeliveries by message id.
+The in-app **simulator** builds the same payload, signs it the same way and posts it through
+the same code. Going live means setting the phone number id and access token in Business
+settings and pointing Meta at `/api/webhooks/whatsapp`. Without a token, approved replies are
+recorded as "simulated" instead of sent.
+
+#### Evaluation
+
+`evals/` holds labelled WhatsApp messages in English, Urdu script and Roman Urdu, with the
+expected intent, products and quantities. `make eval` scores the order reader; set
+`LLM_PROVIDER` to score a model.
+
+| Reader | Set | Messages | Intent | Item F1 | Exact match |
+|---|---|---|---|---|---|
+| Rules (offline) | dev | 36 | 100% | 100% | 100% |
+| Rules (offline) | **holdout** | 16 | 81% | 80% | **62%** |
+| LLM | holdout | 16 | *run `LLM_PROVIDER=anthropic make eval`* | | |
+
+The **dev** set was written first and used while building the rules, so 100% there only
+shows they don't regress (CI enforces ≥ 95%). The **holdout** set was written afterwards and
+never tuned against: 62% exact is the honest number for the rules, and it's the gap a model
+is there to close. Misses are mostly multi-item messages where the quantity sits far from
+the product name ("Rice 5kg wali 12 bori") and complaints phrased without complaint words.
 
 ### FBR digital invoicing (PRAL DI API)
 
@@ -223,19 +288,24 @@ apps/
       api/routes/  auth, tenants, members, audit-logs, products, parties, warehouses, stock,
                    documents, payments, reports
       services/    audit hooks, auth, stock posting, CSV import, tax maths, numbering,
-                   document engine, payments, reports, fbr/ (payload, pre-flight, client,
-                   submission)
-      worker.py    background FBR sender
+                   document engine, payments, reports, risk checks, WhatsApp,
+                   fbr/ (payload, pre-flight, client, submission)
+      ai/          LLM adapter, order reader, grounded replies, ask-your-data tools, eval
+      worker.py    background FBR sender and WhatsApp agent
       schemas/     request/response models
     fbr_mock/      local stand-in for PRAL's DI API
+    evals/         labelled WhatsApp messages (dev + holdout) and the eval catalogue
     alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory,
-                   0003 documents & payments, 0004 FBR digital invoicing)
+                   0003 documents & payments, 0004 FBR digital invoicing,
+                   0005 WhatsApp + agents)
     tests/         auth, roles, invites, audit, isolation, masters, stock, tax, documents,
-                   FBR (incl. concurrency tests for stock, numbering and the FBR worker)
+                   FBR, WhatsApp + agents (incl. LLM backends against a fake model server,
+                   and concurrency tests for stock, numbering and the FBR worker)
   web/
     src/app/       login, signup, accept-invite, dashboard (sales, purchases, document
                    editor, payments, reports, products, stock, warehouses, customers &
-                   suppliers, FBR submissions, team, audit, settings), printable invoice
+                   suppliers, FBR submissions, WhatsApp inbox + simulator, ask your data,
+                   team, audit, settings), printable invoice
                    with FBR number and QR
     src/lib/       API client with silent refresh, auth context
 infra/postgres/    init.sql (roles + database)
@@ -263,7 +333,7 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 | M1 | Masters & inventory: products (HS codes, tax rates), customers/suppliers (NTN/STRN), warehouses, stock movements | ✅ |
 | M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | ✅ |
 | M3 | FBR digital invoicing: PRAL integration (local mock), pre-submission validation, retry queue, FBR invoice number + QR | ✅ |
-| M4 | WhatsApp CRM + agents: order extraction (English/Urdu/Roman Urdu), human approval, follow-ups, mismatch-risk agent | |
+| M4 | WhatsApp CRM + agents: order reader (English/Urdu/Roman Urdu), grounded replies, human approval, ask your data, risk checks, evals | ✅ |
 | M5 | Production polish: dashboards, sales tax return prep, agent eval suite, observability, live demo | |
 
 ## Known gaps (planned)
@@ -272,6 +342,8 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 - Login rate limiting and lockout: M5.
 - Password reset: M5.
 - Payments can't be voided yet; record a reversing entry by hand until then.
+- WhatsApp: text messages only (images/voice notes are stored as placeholders); no
+  automated follow-ups yet.
 - FBR: credit/debit notes aren't submitted yet. PRAL has no idempotency key, so if FBR
   accepts an invoice but the reply is lost, a retry could register it twice; the attempt log
   keeps everything needed to reconcile.

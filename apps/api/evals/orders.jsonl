@@ -1,0 +1,36 @@
+{"id": "en-01", "text": "Please send 10 bags of basmati rice and 5 cooking oil", "intent": "order", "language": "en", "items": [["RICE-5KG", 10], ["OIL-1L", 5]]}
+{"id": "en-02", "text": "Need 2 dozen mango juice by tomorrow", "intent": "order", "language": "en", "items": [["JUICE-1L", 24]]}
+{"id": "en-03", "text": "Hi, can you deliver 50 sugar and 20 flour to the shop?", "intent": "order", "language": "en", "items": [["SUGAR-1KG", 50], ["FLOUR-10KG", 20]]}
+{"id": "en-04", "text": "what is the price of tea leaves?", "intent": "price_inquiry", "language": "en", "items": [["TEA-900G", 1]]}
+{"id": "en-05", "text": "Is ghee available in stock?", "intent": "stock_inquiry", "language": "en", "items": [["GHEE-1KG", 1]]}
+{"id": "en-06", "text": "I have transferred the payment for last week's invoice", "intent": "payment", "language": "en", "items": []}
+{"id": "en-07", "text": "The milk cartons you sent were damaged", "intent": "complaint", "language": "en", "items": [["MILK-1L", 1]]}
+{"id": "en-08", "text": "Good morning! Hope you're well", "intent": "other", "language": "en", "items": []}
+{"id": "en-09", "text": "send 3 soap, 4 salt and twelve masoor lentils", "intent": "order", "language": "en", "items": [["SOAP-BAR", 3], ["SALT-800G", 4], ["DAAL-MASOOR", 12]]}
+{"id": "en-10", "text": "Order: RICE-5KG x 8, OIL-1L x 6", "intent": "order", "language": "en", "items": [["RICE-5KG", 8], ["OIL-1L", 6]]}
+{"id": "en-11", "text": "how much for 100 sugar?", "intent": "price_inquiry", "language": "en", "items": [["SUGAR-1KG", 100]]}
+{"id": "en-12", "text": "Please book 15 juice and 15 milk for Friday", "intent": "order", "language": "en", "items": [["JUICE-1L", 15], ["MILK-1L", 15]]}
+{"id": "ru-01", "text": "Bhai 20 bori chawal aur 5 tel bhej do kal tak", "intent": "order", "language": "roman_ur", "items": [["RICE-5KG", 20], ["OIL-1L", 5]]}
+{"id": "ru-02", "text": "Assalam o alaikum, mujhe 10 cheeni chahiye", "intent": "order", "language": "roman_ur", "items": [["SUGAR-1KG", 10]]}
+{"id": "ru-03", "text": "do bori aata aur ek darjan doodh bhej dein", "intent": "order", "language": "roman_ur", "items": [["FLOUR-10KG", 2], ["MILK-1L", 12]]}
+{"id": "ru-04", "text": "chai patti ka rate kya hai aaj?", "intent": "price_inquiry", "language": "roman_ur", "items": [["TEA-900G", 1]]}
+{"id": "ru-05", "text": "ghee hai kya stock mein?", "intent": "stock_inquiry", "language": "roman_ur", "items": [["GHEE-1KG", 1]]}
+{"id": "ru-06", "text": "paise bhej diye hain jazzcash se, check kar lein", "intent": "payment", "language": "roman_ur", "items": []}
+{"id": "ru-07", "text": "pichli delivery mein 3 tel ke dabbay kharab thay", "intent": "complaint", "language": "roman_ur", "items": [["OIL-1L", 3]]}
+{"id": "ru-08", "text": "jee bhai kaise hain aap", "intent": "other", "language": "roman_ur", "items": []}
+{"id": "ru-09", "text": "5 daal, 10 namak aur 6 sabun laga do", "intent": "order", "language": "roman_ur", "items": [["DAAL-MASOOR", 5], ["SALT-800G", 10], ["SOAP-BAR", 6]]}
+{"id": "ru-10", "text": "basmati chawal kitne ka hai 50 bori ka?", "intent": "price_inquiry", "language": "roman_ur", "items": [["RICE-5KG", 50]]}
+{"id": "ru-11", "text": "aaj shaam tak 30 juice bhejo plz", "intent": "order", "language": "roman_ur", "items": [["JUICE-1L", 30]]}
+{"id": "ru-12", "text": "payment transfer kar di hai 45000 raast se", "intent": "payment", "language": "roman_ur", "items": []}
+{"id": "ru-13", "text": "mujhe teen bori cheeni aur char tel chahiye", "intent": "order", "language": "roman_ur", "items": [["SUGAR-1KG", 3], ["OIL-1L", 4]]}
+{"id": "ru-14", "text": "galat maal aaya hai, chawal ki jagah daal bhej di", "intent": "complaint", "language": "roman_ur", "items": [["RICE-5KG", 1], ["DAAL-MASOOR", 1]]}
+{"id": "ur-01", "text": "چاول ۱۵ بوری اور تیل ۶ ڈبے بھیج دیں", "intent": "order", "language": "ur", "items": [["RICE-5KG", 15], ["OIL-1L", 6]]}
+{"id": "ur-02", "text": "مجھے ۲۰ چینی چاہیے", "intent": "order", "language": "ur", "items": [["SUGAR-1KG", 20]]}
+{"id": "ur-03", "text": "آٹا کی قیمت کیا ہے؟", "intent": "price_inquiry", "language": "ur", "items": [["FLOUR-10KG", 1]]}
+{"id": "ur-04", "text": "کیا گھی دستیاب ہے؟", "intent": "stock_inquiry", "language": "ur", "items": [["GHEE-1KG", 1]]}
+{"id": "ur-05", "text": "ادائیگی کر دی ہے، براہ کرم تصدیق کریں", "intent": "payment", "language": "ur", "items": []}
+{"id": "ur-06", "text": "دودھ خراب نکلا، شکایت درج کریں", "intent": "complaint", "language": "ur", "items": [["MILK-1L", 1]]}
+{"id": "ur-07", "text": "پانچ بوری آٹا اور دس دال بھیجیں", "intent": "order", "language": "ur", "items": [["FLOUR-10KG", 5], ["DAAL-MASOOR", 10]]}
+{"id": "ur-08", "text": "السلام علیکم، کیسے ہیں؟", "intent": "other", "language": "ur", "items": []}
+{"id": "mx-01", "text": "Bhai please 12 juice aur 2 dozen milk send kar do", "intent": "order", "language": "roman_ur", "items": [["JUICE-1L", 12], ["MILK-1L", 24]]}
+{"id": "mx-02", "text": "chawl 10 bori aur cheni 5 bhejo", "intent": "order", "language": "roman_ur", "items": [["RICE-5KG", 10], ["SUGAR-1KG", 5]]}

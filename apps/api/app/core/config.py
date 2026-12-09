@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     fbr_max_attempts: int = 8
     fbr_worker_interval_seconds: float = 3.0
 
+    # LLM for the M4 agents. "heuristic" needs no key and runs offline (rules, not a model);
+    # "anthropic" or "openai" (any OpenAI-compatible API: OpenAI, Groq, local Ollama).
+    llm_provider: str = "heuristic"
+    llm_model: str = ""  # e.g. claude-haiku-5-5, or llama3.1:8b on Ollama
+    llm_api_key: str = ""
+    llm_base_url: str = ""  # OpenAI-compatible only, e.g. http://localhost:11434/v1
+    llm_timeout_seconds: float = 30.0
+
+    # WhatsApp Business Cloud API (Meta). The simulator works without any of these.
+    whatsapp_verify_token: str = "dev-verify-token"
+    whatsapp_app_secret: str = "dev-app-secret"  # signs webhook payloads (X-Hub-Signature-256)
+    whatsapp_graph_base: str = "https://graph.facebook.com/v23.0"
+
     cors_origins: str = "http://localhost:3000"
     web_base_url: str = "http://localhost:3000"
 

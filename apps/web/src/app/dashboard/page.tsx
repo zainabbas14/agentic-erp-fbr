@@ -9,7 +9,7 @@ const MILESTONES = [
   { id: "M1", name: "Masters & inventory: products, customers/suppliers, warehouses, stock", done: true },
   { id: "M2", name: "Sales & purchase chains, payments, ledgers, tax registers", done: true },
   { id: "M3", name: "FBR digital invoicing: PRAL submission, retries, QR (mock PRAL locally)", done: true },
-  { id: "M4", name: "WhatsApp CRM + agents", done: false },
+  { id: "M4", name: "WhatsApp CRM + agents: order agent, ask your data, risk checks, evals", done: true },
   { id: "M5", name: "Production polish & live demo", done: false },
 ];
 

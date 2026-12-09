@@ -53,6 +53,11 @@ class Tenant(UUIDPk, Timestamps, SoftDelete, Base):
     fbr_environment: Mapped[str] = mapped_column(String(10), nullable=False, default="sandbox")
     fbr_token_encrypted: Mapped[str | None] = mapped_column(String(1000))
     fbr_token_hint: Mapped[str | None] = mapped_column(String(10))
+    # WhatsApp Business (Meta Cloud API). With no access token the inbox runs in simulator
+    # mode: replies are recorded but not sent.
+    whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(40), unique=True)
+    whatsapp_token_encrypted: Mapped[str | None] = mapped_column(String(1000))
+    whatsapp_token_hint: Mapped[str | None] = mapped_column(String(10))
 
 
 class User(UUIDPk, Timestamps, SoftDelete, Base):

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FbrBadge, StatusBadge } from "@/components/DocList";
 import { FbrPanel } from "@/components/FbrPanel";
+import { RiskPanel } from "@/components/RiskPanel";
 import { TextArea } from "@/components/kit";
 import { Alert, Button, Card, cx, errorText, Field, Select } from "@/components/ui";
 import { api, del, fmt, Listing, Party, post, Product, Warehouse } from "@/lib/api";
@@ -461,6 +462,8 @@ export function DocumentEditor({ docType, initial }: { docType: DocType; initial
           )}
         </div>
       </Card>
+
+      {doc && docType === "sales_invoice" && doc.status === "draft" && !dirty && <RiskPanel docId={doc.id} version={doc.lines.map((l) => l.line_total).join()} />}
 
       {doc && docType === "sales_invoice" && fbrEnabled && <FbrPanel doc={doc} onChange={setDoc} />}
 

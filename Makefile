@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate revision api-test api-lint web-lint lint test
+.PHONY: up down logs migrate revision api-test api-lint web-lint lint test eval
 
 up:
 	@test -f .env || cp .env.example .env
@@ -28,3 +28,8 @@ web-lint:
 lint: api-lint web-lint
 
 test: api-test
+
+# Score the WhatsApp order reader. Uses LLM_PROVIDER from the environment (default: rules).
+# make eval SET=dev|holdout|all
+eval:
+	cd apps/api && uv run python -m app.ai.eval --set $${SET:-holdout} -v
