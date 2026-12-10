@@ -6,8 +6,10 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import set_context
 from app.core.deps import Context, get_context, get_public_db, load_membership
+from app.core.ratelimit import limit
 from app.core.security import decode_token, hash_password, hash_secret, verify_password
 from app.models import Invitation, Membership, Role, Tenant, User, Warehouse
 from app.schemas import AcceptInviteIn, LoginIn, RefreshIn, SignupIn, SwitchTenantIn, TokenOut
@@ -27,7 +29,16 @@ _BAD_LOGIN = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or passw
 _BAD_REFRESH = HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please log in")
 
 
-@router.post("/signup", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
+_signup_limit = limit("signup", lambda: get_settings().signup_limit_per_hour, 3600)
+_login_limit = limit("login", lambda: get_settings().login_limit_per_15min, 900)
+
+
+@router.post(
+    "/signup",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_signup_limit)],
+)
 def signup(body: SignupIn, response: Response, db: Session = Depends(get_public_db)) -> TokenOut:
     """Create a business, its first user and make that user the owner."""
     if lookup_user_by_email(db, body.email):
@@ -51,7 +62,7 @@ def signup(body: SignupIn, response: Response, db: Session = Depends(get_public_
     return issue_tokens(response, user, tenant_id, Role.owner)
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=TokenOut, dependencies=[Depends(_login_limit)])
 def login(body: LoginIn, response: Response, db: Session = Depends(get_public_db)) -> TokenOut:
     found = lookup_user_by_email(db, body.email)
     if not verify_password(body.password, found.password_hash if found else None):
@@ -122,7 +133,7 @@ def switch_tenant(
     return issue_tokens(response, ctx.user, m.tenant_id, m.role)
 
 
-@router.post("/accept-invite", response_model=TokenOut)
+@router.post("/accept-invite", response_model=TokenOut, dependencies=[Depends(_login_limit)])
 def accept_invite(
     body: AcceptInviteIn, response: Response, db: Session = Depends(get_public_db)
 ) -> TokenOut:

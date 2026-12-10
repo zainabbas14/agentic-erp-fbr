@@ -60,8 +60,24 @@ function TenantSwitcher() {
           {tenant.name} ({role})
         </option>
       ))}
-      <option value="__new__">+ New business…</option>
+      {!me.tenant.is_demo && <option value="__new__">+ New business…</option>}
     </select>
+  );
+}
+
+function DemoBanner({ expires }: { expires: string | null }) {
+  const hours = expires ? Math.max(0, Math.round((Date.parse(expires) - Date.now()) / 3_600_000)) : null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-8 py-2 text-sm text-amber-950">
+      <span>
+        <strong>Live demo.</strong> This is your own private sandbox with sample data. Change anything: post
+        invoices, send WhatsApp messages from the simulator, ask your data.
+        {hours !== null && ` It is deleted in about ${hours} hour${hours === 1 ? "" : "s"}.`}
+      </span>
+      <Link href="/signup" className="font-medium text-amber-900 underline">
+        Create a real account
+      </Link>
+    </div>
   );
 }
 
@@ -121,7 +137,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </aside>
-      <main className="flex-1 overflow-x-auto p-8">{children}</main>
+      <main className="flex-1 overflow-x-auto">
+        {me.tenant.is_demo && <DemoBanner expires={me.tenant.demo_expires_at ?? null} />}
+        <div className="p-8">{children}</div>
+      </main>
     </div>
   );
 }

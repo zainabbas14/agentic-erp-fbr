@@ -101,3 +101,12 @@ def require_role(*roles: Role) -> Callable[[Context], Context]:
         return ctx
 
     return _guard
+
+
+def deny_in_demo(ctx: Context, what: str) -> None:
+    """Demo sandboxes are public: anything that reaches outside the sandbox (real FBR or
+    WhatsApp credentials, invitations, new businesses that would outlive it) is off."""
+    if ctx.tenant.is_demo:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, f"{what} is turned off in the demo. Sign up to use it."
+        )

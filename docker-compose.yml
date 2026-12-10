@@ -28,7 +28,9 @@ services:
       retries: 20
 
   api:
-    build: ./apps/api
+    build:
+      context: ./apps/api
+      target: base
     env_file: .env
     environment: &api_env
       DATABASE_URL: postgresql+psycopg://erp_app:erp_app@postgres:5432/erp
@@ -50,7 +52,9 @@ services:
 
   # Sends posted invoices to FBR (or the mock): retries, backoff, attempt log.
   worker:
-    build: ./apps/api
+    build:
+      context: ./apps/api
+      target: base
     env_file: .env
     environment: *api_env
     command: python -m app.worker
@@ -62,13 +66,17 @@ services:
 
   # Stand-in for PRAL's DI API (same paths, auth, responses and error codes).
   fbr-mock:
-    build: ./apps/api
+    build:
+      context: ./apps/api
+      target: runtime
     command: uvicorn fbr_mock.main:app --host 0.0.0.0 --port 8090
     ports:
       - "8090:8090"
 
   web:
-    build: ./apps/web
+    build:
+      context: ./apps/web
+      target: dev
     environment:
       API_INTERNAL_URL: http://api:8000
     command: npm run dev

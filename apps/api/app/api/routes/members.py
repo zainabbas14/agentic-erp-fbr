@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 
 from app.core.config import get_settings
-from app.core.deps import Context, get_context, require_role
+from app.core.deps import Context, deny_in_demo, get_context, require_role
 from app.core.security import new_invite_token
 from app.models import Invitation, Membership, Role
 from app.schemas import (
@@ -83,6 +83,7 @@ def list_invites(ctx: Context = Depends(owner_only)) -> list[Invitation]:
 
 @router.post("/invites", response_model=InviteCreatedOut, status_code=status.HTTP_201_CREATED)
 def create_invite(body: InviteIn, ctx: Context = Depends(owner_only)) -> InviteCreatedOut:
+    deny_in_demo(ctx, "Inviting people")
     already = ctx.db.scalar(
         select(Membership).where(
             Membership.tenant_id == ctx.tenant.id,

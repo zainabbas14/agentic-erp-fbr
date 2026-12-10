@@ -6,7 +6,9 @@ PW = "correct-horse-battery"
 
 
 def test_health(client: TestClient) -> None:
-    assert client.get("/health").json() == {"status": "ok", "db": "ok"}
+    r = client.get("/health")
+    assert r.json() == {"status": "ok", "db": "ok", "redis": "ok"}
+    assert len(r.headers["x-request-id"]) == 32
 
 
 def test_signup_creates_owner_and_business(client: TestClient) -> None:

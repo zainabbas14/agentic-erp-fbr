@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate revision api-test api-lint web-lint lint test eval
+.PHONY: up down logs migrate revision api-test api-lint web-lint lint test eval prod-config prod-build
 
 up:
 	@test -f .env || cp .env.example .env
@@ -33,3 +33,11 @@ test: api-test
 # make eval SET=dev|holdout|all
 eval:
 	cd apps/api && uv run python -m app.ai.eval --set $${SET:-holdout} -v
+
+# Production compose (see docs/deploy.md). Checks the file with your .env, or builds the
+# production images locally.
+prod-config:
+	docker compose -f docker-compose.prod.yml config -q && echo "docker-compose.prod.yml OK"
+
+prod-build:
+	docker compose -f docker-compose.prod.yml build

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from app.core import crypto
 from app.core.config import get_settings
-from app.core.deps import Context, get_context, require_role
+from app.core.deps import Context, deny_in_demo, get_context, require_role
 from app.models import DocType, Document, FbrAttempt, FbrStatus, Role
 from app.schemas import (
     DocumentSummary,
@@ -42,6 +42,7 @@ def get_fbr_settings(ctx: Context = Depends(get_context)) -> FbrSettingsOut:
 
 @router.put("/fbr/settings", response_model=FbrSettingsOut)
 def update_fbr_settings(body: FbrSettingsIn, ctx: Context = Depends(owner)) -> FbrSettingsOut:
+    deny_in_demo(ctx, "Changing FBR credentials")
     t = ctx.tenant
     if body.token is not None:
         token = body.token.strip()

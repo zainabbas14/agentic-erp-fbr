@@ -1,12 +1,40 @@
 # agentic-erp-fbr
 
-[![CI](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/ci.yml) [![Release images](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/release.yml/badge.svg)](https://github.com/zainabbas14/agentic-erp-fbr/actions/workflows/release.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A multi-tenant ERP for Pakistani SMEs with **FBR digital invoicing** built in and an
-**agentic WhatsApp CRM** on top: customers message an order, an agent drafts the invoice,
-a human approves it, and it is submitted to FBR.
+**agentic WhatsApp CRM** on top: a customer messages an order in Roman Urdu, an agent
+drafts the sales order and a reply from the ERP's own prices and stock, a person approves
+it, and the invoice is submitted to FBR.
 
-> Status: **M4 (WhatsApp CRM + AI agents) complete.** FBR runs against a local mock of PRAL's API; WhatsApp runs through an in-app simulator that uses Meta's webhook format. See the [roadmap](#roadmap).
+**▶ [Live demo](https://agentic-erp.duckdns.org)**: one click opens your own private
+business with six weeks of sample data. No sign-up; it's deleted after 24 hours.
+
+![Overview dashboard of the demo business](docs/screenshots/overview.png)
+
+## What's in it
+
+| | |
+|---|---|
+| **Accounting core** | Quotation → order → invoice → credit note; PO → goods receipt → bill; receipts and payments with allocation; party ledgers, aging, credit limits; sales tax incl. Third Schedule and further tax; tax registers |
+| **FBR digital invoicing** | PRAL DI API payloads, pre-flight checks that quote FBR's error codes, transactional outbox, worker with backoff, encrypted tokens, FBR QR code on the printout |
+| **AI agents** | WhatsApp order reader (English, Urdu, Roman Urdu) with human approval and grounded replies; "Ask your data" over read-only tools; risk checks before posting; eval suite with a held-out set |
+| **Multi-tenancy & security** | Postgres row-level security under a non-bypass role, composite same-tenant foreign keys, append-only audit log/ledgers, role checks per request, rate limits |
+| **Production** | Multi-arch images built by CI, one-command deploy behind Caddy HTTPS, request ids and JSON logs, nightly backups, self-cleaning demo sandboxes. Runs on a free Oracle Cloud VM ([guide](docs/deploy.md)) |
+
+**Numbers worth checking:** 140 API tests against real Postgres, including concurrency tests
+(20 parallel requests for the last 5 units sell exactly 5; parallel FBR workers never send
+an invoice twice; invoice numbers stay gap-free under parallel posting). The rule-based
+WhatsApp reader scores **62% exact match on a held-out set it was never tuned on** (100% on
+the dev set it was built against; both are reported, see [Evaluation](#evaluation)).
+
+| | |
+|---|---|
+| ![WhatsApp inbox with an agent suggestion](docs/screenshots/whatsapp-agent.png) | ![Sales invoices with FBR status](docs/screenshots/sales.png) |
+
+> FBR calls go to a local mock of PRAL's API (no IRIS access yet), and WhatsApp runs
+> through an in-app simulator using Meta's webhook format. Switching either to the real
+> service is configuration, described below.
 
 ## Stack
 
@@ -14,7 +42,8 @@ a human approves it, and it is submitted to FBR.
 |---|---|
 | API | FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 |
 | Database | PostgreSQL 16 with **row-level security** for tenant isolation |
-| Jobs | Redis (workers arrive in M3 for FBR retries) |
+| Jobs | Postgres-leased worker (`FOR UPDATE SKIP LOCKED`); Redis for rate limits |
+| Deploy | Docker (multi-stage, non-root), Caddy (automatic HTTPS), GitHub Actions → GHCR (amd64 + arm64) |
 | Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind v4 |
 | Auth | JWT access token (memory) + refresh token (httpOnly cookie), Argon2id |
 | Tooling | uv, ruff, mypy (strict), pytest, ESLint, GitHub Actions, Docker Compose |
@@ -30,7 +59,7 @@ make up                   # postgres, redis, api (runs migrations), web
 - API docs: http://localhost:8000/docs
 - Mock PRAL (FBR) API: http://localhost:8090/docs
 
-Run the API tests (needs a Postgres superuser URL; the compose Postgres works):
+Run the API tests (needs a Postgres superuser URL and Redis; the compose services work):
 
 ```bash
 cd apps/api
@@ -270,6 +299,27 @@ Models opt in with `__audited__ = True`. A SQLAlchemy `before_flush` hook writes
 transaction** as the change. Secrets such as `password_hash` are redacted. The app role has
 only `INSERT`/`SELECT` on `audit_logs`, so entries can't be edited or deleted, even by a bug.
 
+### Live demo sandboxes
+
+`POST /demo/start` creates a new business flagged `is_demo` with a throwaway owner and fills
+it **through the same service functions the API uses**: opening stock, a purchase taken
+from order to bill, twelve invoices over six weeks (queued to FBR like any other), two
+payments, an open quotation and order, and two WhatsApp messages already read by the agent.
+Row-level security keeps visitors apart. Actions that would reach outside the sandbox
+(saving FBR or WhatsApp credentials, invites, new businesses) return 403 in a demo. The
+worker deletes expired sandboxes through one `SECURITY DEFINER` function that can only touch
+tenants flagged `is_demo` after they expire (`tests/test_demo.py`).
+
+### Observability and hardening
+
+- Every response carries `X-Request-ID`; every log line written while handling it includes
+  the id. With `JSON_LOGS=true` (production) logs are one JSON object per line.
+- `GET /health` checks the database and reports Redis.
+- Per-IP rate limits on login, sign-up and demo creation (Redis fixed windows). They fail
+  open: if Redis is down, login still works.
+- With `ENVIRONMENT=production` the API refuses to start if any secret still has its
+  development value.
+
 ### Sessions
 
 - Access token: 15 min, held in memory by the web app.
@@ -297,7 +347,7 @@ apps/
     evals/         labelled WhatsApp messages (dev + holdout) and the eval catalogue
     alembic/       migrations (0001 foundations + RLS, 0002 masters & inventory,
                    0003 documents & payments, 0004 FBR digital invoicing,
-                   0005 WhatsApp + agents)
+                   0005 WhatsApp + agents, 0006 demo sandboxes)
     tests/         auth, roles, invites, audit, isolation, masters, stock, tax, documents,
                    FBR, WhatsApp + agents (incl. LLM backends against a fake model server,
                    and concurrency tests for stock, numbering and the FBR worker)
@@ -308,8 +358,12 @@ apps/
                    team, audit, settings), printable invoice
                    with FBR number and QR
     src/lib/       API client with silent refresh, auth context
-infra/postgres/    init.sql (roles + database)
-.github/workflows/ CI: lint, type-check, migrations + tests on real Postgres, web build
+infra/postgres/    init.sql (roles + database) for development
+deploy/            Caddyfile, server setup, deploy, restore, production Postgres init
+docs/              deploy guide, screenshots, demo video script
+docker-compose.prod.yml  production stack
+.github/workflows/ CI: lint, type-check, tests on real Postgres + Redis, web build, image
+                   build; release: multi-arch images to GHCR
 ```
 
 ## Adding a tenant-owned table (M1 onwards)
@@ -334,19 +388,24 @@ Reference other tenant-owned rows with a composite foreign key on `(tenant_id, <
 | M2 | Sales, purchases & ledgers: quotation → order → invoice, PO → GRN → bill, payments, output/input tax registers | ✅ |
 | M3 | FBR digital invoicing: PRAL integration (local mock), pre-submission validation, retry queue, FBR invoice number + QR | ✅ |
 | M4 | WhatsApp CRM + agents: order reader (English/Urdu/Roman Urdu), grounded replies, human approval, ask your data, risk checks, evals | ✅ |
-| M5 | Production polish: dashboards, sales tax return prep, agent eval suite, observability, live demo | |
+| M5 | Production: live demo sandboxes, dashboard, rate limits, request ids + JSON logs, multi-arch images, HTTPS deploy on a free VM, backups | ✅ |
 
 ## Known gaps (planned)
 
-- Invite emails: M0 returns a shareable link; email delivery comes in M5.
-- Login rate limiting and lockout: M5.
-- Password reset: M5.
+- Invite emails: invites return a shareable link; there is no email delivery yet.
+- Password reset needs email delivery too, so it isn't there yet.
+- Sales tax return (annexure) export: the tax registers have the data; the return format isn't built.
 - Payments can't be voided yet; record a reversing entry by hand until then.
 - WhatsApp: text messages only (images/voice notes are stored as placeholders); no
   automated follow-ups yet.
 - FBR: credit/debit notes aren't submitted yet. PRAL has no idempotency key, so if FBR
   accepts an invoice but the reply is lost, a retry could register it twice; the attempt log
   keeps everything needed to reconcile.
+
+## Deploying
+
+See **[docs/deploy.md](docs/deploy.md)**: a free Oracle Cloud VM and a DuckDNS name, then
+`deploy/setup-server.sh` once and `deploy/deploy.sh` for every update.
 
 ## License
 

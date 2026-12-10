@@ -7,6 +7,7 @@ interface AuthState {
   me: Me | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  startDemo: () => Promise<void>;
   signup: (input: { business_name: string; full_name: string; email: string; password: string }) => Promise<void>;
   acceptInvite: (input: { token: string; full_name?: string; password: string }) => Promise<void>;
   switchTenant: (tenantId: string) => Promise<void>;
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     reload,
     login: async (email, password) => adopt(await post<TokenOut>("/auth/login", { email, password })),
+    startDemo: async () => adopt(await post<TokenOut>("/demo/start")),
     signup: async (input) => adopt(await post<TokenOut>("/auth/signup", input)),
     acceptInvite: async (input) => adopt(await post<TokenOut>("/auth/accept-invite", input)),
     switchTenant: async (tenant_id) => adopt(await post<TokenOut>("/auth/switch-tenant", { tenant_id })),

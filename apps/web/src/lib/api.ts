@@ -11,6 +11,24 @@ export interface Tenant {
   province: string | null;
   address: string | null;
   further_tax_rate: string;
+  is_demo?: boolean;
+  demo_expires_at?: string | null;
+}
+export interface DashboardSummary {
+  sales_this_month: string;
+  sales_last_month_to_date: string;
+  invoices_this_month: number;
+  receivables: string;
+  overdue: string;
+  overdue_count: number;
+  payables: string;
+  open_orders: number;
+  low_stock: { product_id: string; sku: string; name: string; on_hand: string; reorder_level: string }[];
+  fbr: Record<string, number>;
+  whatsapp_open_suggestions: number;
+  whatsapp_unread: number;
+  trend: { day: string; sales: string; invoices: number }[];
+  top_customers: { name: string; sales: string }[];
 }
 export interface User {
   id: string;

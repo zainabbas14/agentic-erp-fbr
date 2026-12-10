@@ -18,6 +18,12 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     defaults:
       run:
         working-directory: apps/api
@@ -50,3 +56,31 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  # The production images must build (amd64 only here; the release workflow adds arm64).
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          target: runtime
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          target: runtime
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Compose files are valid
+        run: |
+          printf 'DOMAIN=example.org\nACME_EMAIL=a@example.org\nPOSTGRES_PASSWORD=x\nERP_OWNER_PASSWORD=x\nERP_APP_PASSWORD=x\n' > .env
+          docker compose -f docker-compose.prod.yml config -q
+          docker compose -f docker-compose.yml config -q

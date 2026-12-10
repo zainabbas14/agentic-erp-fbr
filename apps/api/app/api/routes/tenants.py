@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 
 from app.core.db import set_context
-from app.core.deps import Context, get_context, require_role
+from app.core.deps import Context, deny_in_demo, get_context, require_role
 from app.models import Membership, Role, Tenant, Warehouse
 from app.schemas import (
     MeOut,
@@ -45,6 +45,7 @@ def create_tenant(
     body: TenantCreateIn, response: Response, ctx: Context = Depends(get_context)
 ) -> TokenOut:
     """Create another business owned by the caller, and switch into it."""
+    deny_in_demo(ctx, "Creating another business")
     tenant_id = uuid.uuid4()
     set_context(ctx.db, tenant_id=tenant_id)
     ctx.db.add(Tenant(id=tenant_id, **body.model_dump()))

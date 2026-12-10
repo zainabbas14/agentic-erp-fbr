@@ -76,6 +76,8 @@ class TenantOut(_Out):
     province: str | None
     address: str | None = None
     further_tax_rate: Decimal = Decimal("4.00")
+    is_demo: bool = False
+    demo_expires_at: datetime | None = None
 
 
 class UserOut(_Out):

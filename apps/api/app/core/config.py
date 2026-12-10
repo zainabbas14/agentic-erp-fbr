@@ -44,6 +44,22 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str = "dev-app-secret"  # signs webhook payloads (X-Hub-Signature-256)
     whatsapp_graph_base: str = "https://graph.facebook.com/v23.0"
 
+    # "Try the live demo": each visitor gets a private sandbox business, deleted after this
+    # long. The cap protects a small server from someone scripting the button.
+    demo_enabled: bool = True
+    demo_ttl_hours: int = 24
+    demo_max_live: int = 300
+    demo_purge_interval_seconds: float = 300.0
+
+    # Per-IP limits (Redis fixed windows). They fail open if Redis is down.
+    rate_limit_enabled: bool = True
+    login_limit_per_15min: int = 20
+    signup_limit_per_hour: int = 10
+    demo_limit_per_hour: int = 6
+
+    # JSON log lines (one per request) instead of plain text.
+    json_logs: bool = False
+
     cors_origins: str = "http://localhost:3000"
     web_base_url: str = "http://localhost:3000"
 
@@ -54,6 +70,25 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    def production_problems(self) -> list[str]:
+        """Settings that must not ship with their development defaults."""
+        if not self.is_production:
+            return []
+        dev = Settings.model_fields
+        out = [
+            name
+            for name in (
+                "jwt_secret",
+                "fbr_token_key",
+                "whatsapp_verify_token",
+                "whatsapp_app_secret",
+            )
+            if getattr(self, name) == dev[name].default or "change-me" in str(getattr(self, name))
+        ]
+        if "localhost" in self.web_base_url:
+            out.append("web_base_url")
+        return out
 
 
 @lru_cache

@@ -13,7 +13,7 @@ from app.ai import agent
 from app.core import crypto
 from app.core.config import get_settings
 from app.core.db import set_context
-from app.core.deps import Context, get_context, get_public_db, require_role
+from app.core.deps import Context, deny_in_demo, get_context, get_public_db, require_role
 from app.models import (
     AgentStatus,
     Conversation,
@@ -402,6 +402,7 @@ def get_settings_(ctx: Context = Depends(get_context)) -> WhatsAppSettingsOut:
 def put_settings(
     body: WhatsAppSettingsIn, ctx: Context = Depends(require_role(Role.owner))
 ) -> WhatsAppSettingsOut:
+    deny_in_demo(ctx, "Connecting a WhatsApp number")
     if body.phone_number_id is not None:
         ctx.tenant.whatsapp_phone_number_id = body.phone_number_id.strip() or None
     if body.token is not None:

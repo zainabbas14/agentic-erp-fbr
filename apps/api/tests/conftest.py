@@ -74,6 +74,9 @@ def clean_tables(database: None) -> Iterator[None]:
     with owner.begin() as c:
         c.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
     owner.dispose()
+    from app.core import ratelimit
+
+    ratelimit.reset()
 
 
 @pytest.fixture

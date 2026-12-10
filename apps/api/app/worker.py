@@ -12,6 +12,9 @@ from types import FrameType
 
 from app.ai import agent
 from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.observability import configure_logging
+from app.services import demo
 from app.services.fbr.submit import run_once
 
 log = logging.getLogger("worker")
@@ -25,11 +28,12 @@ def _handle(signum: int, _: FrameType | None) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging(get_settings().json_logs)
     signal.signal(signal.SIGTERM, _handle)
     signal.signal(signal.SIGINT, _handle)
     interval = get_settings().fbr_worker_interval_seconds
     log.info("FBR worker started (base %s, every %.1fs)", get_settings().fbr_api_base, interval)
+    next_purge = 0.0
     while not _stop:
         try:
             n = run_once()
@@ -38,6 +42,12 @@ def main() -> None:
             m = agent.run_once()
             if m:
                 log.info("agent handled %d WhatsApp message(s)", m)
+            if time.monotonic() >= next_purge:
+                next_purge = time.monotonic() + get_settings().demo_purge_interval_seconds
+                with SessionLocal() as db:
+                    gone = demo.purge_expired(db)
+                if gone:
+                    log.info("deleted %d expired demo business(es)", gone)
         except Exception:
             log.exception("worker cycle failed; will try again")
         for _ in range(int(interval * 10)):

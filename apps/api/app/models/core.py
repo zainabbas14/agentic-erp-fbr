@@ -58,6 +58,9 @@ class Tenant(UUIDPk, Timestamps, SoftDelete, Base):
     whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(40), unique=True)
     whatsapp_token_encrypted: Mapped[str | None] = mapped_column(String(1000))
     whatsapp_token_hint: Mapped[str | None] = mapped_column(String(10))
+    # "Try the live demo" sandboxes: deleted by demo_purge_expired() once expired.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class User(UUIDPk, Timestamps, SoftDelete, Base):

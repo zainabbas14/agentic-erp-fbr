@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthShell } from "@/components/AuthShell";
+import { DemoButton } from "@/components/DemoButton";
 import { Alert, Button, errorText, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
@@ -45,6 +46,10 @@ export default function LoginPage() {
           {busy ? "Logging in…" : "Log in"}
         </Button>
       </form>
+      <div className="mt-6 border-t border-slate-200 pt-5">
+        <p className="mb-3 text-center text-xs text-slate-500">Just looking? No sign-up needed.</p>
+        <DemoButton label="Try the live demo instead" variant="ghost" className="border border-slate-300" />
+      </div>
     </AuthShell>
   );
 }

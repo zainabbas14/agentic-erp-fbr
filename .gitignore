@@ -13,3 +13,5 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+dump.rdb
+backups/

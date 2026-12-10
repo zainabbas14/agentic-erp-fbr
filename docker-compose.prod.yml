@@ -1,0 +1,155 @@
+# Production stack: one small server, HTTPS by Caddy, images built by GitHub Actions.
+#   cd /opt/agentic-erp-fbr && deploy/deploy.sh
+# Secrets live in .env next to this file (deploy/setup-server.sh generates it).
+name: erp
+
+x-api: &api
+  image: ghcr.io/${IMAGE_OWNER:-zainabbas14}/agentic-erp-fbr-api:${TAG:-latest}
+  build:
+    context: ./apps/api
+    target: runtime
+  env_file: .env
+  environment: &api_env
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://erp_app:${ERP_APP_PASSWORD:?run deploy/setup-server.sh}@postgres:5432/erp
+    DATABASE_URL_MIGRATIONS: postgresql+psycopg://erp_owner:${ERP_OWNER_PASSWORD:?}@postgres:5432/erp
+    REDIS_URL: redis://redis:6379/0
+    # The public demo talks to the mock PRAL server. For real filing set FBR_API_BASE in .env.
+    FBR_API_BASE: ${FBR_API_BASE:-http://fbr-mock:8090}
+    WEB_BASE_URL: https://${DOMAIN:?}
+    CORS_ORIGINS: https://${DOMAIN:?}
+    JSON_LOGS: "true"
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      ERP_OWNER_PASSWORD: ${ERP_OWNER_PASSWORD:?}
+      ERP_APP_PASSWORD: ${ERP_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    # No ports: only reachable from the other containers.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    # Only holds rate-limit counters: no persistence, bounded memory.
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  # Runs once per deploy, before the API starts.
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2",
+              "--proxy-headers", "--forwarded-allow-ips", "*", "--no-server-header",
+              "--root-path", "/api"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 30s
+
+  fbr-mock:
+    image: ghcr.io/${IMAGE_OWNER:-zainabbas14}/agentic-erp-fbr-api:${TAG:-latest}
+    command: ["uvicorn", "fbr_mock.main:app", "--host", "0.0.0.0", "--port", "8090", "--no-server-header"]
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    image: ghcr.io/${IMAGE_OWNER:-zainabbas14}/agentic-erp-fbr-web:${TAG:-latest}
+    build:
+      context: ./apps/web
+      target: runtime
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+    logging: *logging
+
+  # Nightly compressed dump, 7 days kept, in ./backups on the server.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: erp_owner
+      PGPASSWORD: ${ERP_OWNER_PASSWORD:?}
+      PGDATABASE: erp
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/erp-$$(date +%Y%m%d-%H%M).sql.gz
+          pg_dump --no-owner --format=plain | gzip > "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "backup $$f"
+          find /backups -name 'erp-*.sql.gz' -mtime +7 -delete
+          sleep 86400
+        done
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
